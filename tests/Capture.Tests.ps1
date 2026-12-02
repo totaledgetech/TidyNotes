@@ -145,6 +145,7 @@ Describe 'Invoke-TidyNotesCapture' {
 
         $r.Status | Should -Be 'Raw'
         $r.Reason | Should -Match 'Cannot reach Ollama'
+        $r.ErrorId | Should -Match 'OllamaUnreachable'
         $inbox = Get-Content $script:inbox -Raw
         $inbox | Should -Match 'tn:begin .* raw -->'
         $inbox | Should -Match 'precious clipboard text'

@@ -17,6 +17,8 @@
         'Search-TidyNotesNote'
         'Show-TidyNotesNote'
         'Edit-TidyNotesNote'
+        'Send-TidyNotesToast'
+        'Invoke-TidyNotesHotkey'
         'notes'
         'editnote'
     )

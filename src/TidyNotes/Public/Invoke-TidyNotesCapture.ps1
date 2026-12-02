@@ -31,6 +31,7 @@ function Invoke-TidyNotesCapture {
         Status    = 'Empty'
         Heading   = $null
         Reason    = $null
+        ErrorId   = $null     # for example OllamaUnreachable, when the cause was a typed Ollama error
         Chunks    = 0
         Length    = $text.Length
         InboxPath = $config.InboxPath
@@ -42,10 +43,11 @@ function Invoke-TidyNotesCapture {
     }
 
     $saveRaw = {
-        param($reason)
+        param($reason, $errorId)
         Add-TidyNotesInboxEntry -Path $config.InboxPath -Status raw -Content $text
-        $result.Status = 'Raw'
-        $result.Reason = $reason
+        $result.Status  = 'Raw'
+        $result.Reason  = $reason
+        $result.ErrorId = $errorId
         [pscustomobject]$result
     }
 
@@ -55,7 +57,7 @@ function Invoke-TidyNotesCapture {
         $fragment = Get-TidyNotesFragment -Text $text -Stage Capture
     }
     catch {
-        return & $saveRaw $_.Exception.Message
+        return & $saveRaw $_.Exception.Message $_.FullyQualifiedErrorId
     }
 
     Add-TidyNotesInboxEntry -Path $config.InboxPath -Status distilled `

@@ -366,8 +366,20 @@ Describe 'Invoke-TidyNotesTidy' {
         (Get-Content $ollama -Raw) | Should -Be $before
     }
 
-    It 'accepts a clearly rated existing note even if its name is not in the text' {
-        Set-Content (Join-Path $env:TIDYNOTES_DIR 'Ollama.md') "---`ntags: [ai]`n---`n# Ollama`n" -NoNewline
+    It 'rejects a clearly rated note when the snippet shares nothing with it' {
+        # A small model once rated a Windows taskbar tip as a clear fit for the Git note.
+        $git = Join-Path $env:TIDYNOTES_DIR 'Git.md'
+        Set-Content $git "---`ntags: [git]`n---`n# Git`n`n> Git and GitHub how-to: setup, branches, pull requests.`n" -NoNewline
+        $before = Get-Content $git -Raw
+        Set-TestDecision @{ fit = 'clearly'; target = 'Git'; newName = 'Windows Taskbar'; description = 'x'; tags = @() }
+        Add-TestEntry "## Hiding the search box`n`nSettings > Personalization > Taskbar > Search > Hidden."
+        $r = Invoke-TidyNotesTidy
+        $r.Created | Should -Contain 'Windows Taskbar'
+        (Get-Content $git -Raw) | Should -Be $before
+    }
+
+    It 'accepts a clearly rated existing note when the snippet shares vocabulary with its description' {
+        Set-Content (Join-Path $env:TIDYNOTES_DIR 'Ollama.md') "---`ntags: [ai]`n---`n# Ollama`n`n> Running local language models.`n" -NoNewline
         Set-TestDecision @{ fit = 'clearly'; target = 'Ollama'; newName = ''; description = ''; tags = @() }
         Add-TestEntry "## Quantization`n`nSmaller quantized models use less VRAM at some quality cost."
         (Invoke-TidyNotesTidy).Updated | Should -Contain 'Ollama'
