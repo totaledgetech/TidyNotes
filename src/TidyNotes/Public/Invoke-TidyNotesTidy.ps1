@@ -72,6 +72,8 @@ function Invoke-TidyNotesTidy {
             if ($decision.IsNew) {
                 $action = "Create note '$($decision.Name)' (tags: $($decision.Tags -join ', ')) with section '$($fragment.Heading)'"
                 if ($PSCmdlet.ShouldProcess($decision.Path, $action)) {
+                    # Written from the new entry alone, so nothing from other notes can leak into it.
+                    $decision.Description = Get-TidyNotesNoteDescription -Name $decision.Name -Fragment $fragment
                     $text = New-TidyNotesNoteText -Title $decision.Name -Description $decision.Description `
                         -Tags $decision.Tags -Heading $fragment.Heading -Body $fragment.Body
                     [System.IO.File]::WriteAllText($decision.Path, $text, [System.Text.UTF8Encoding]::new($false))

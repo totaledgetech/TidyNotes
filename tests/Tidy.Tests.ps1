@@ -56,6 +56,25 @@ Describe 'Note store helpers' {
         }
     }
 
+    Context 'Format-TidyNotesDescription' {
+        BeforeAll { function Format-Desc { param($Text, $Fallback = 'The heading') InModuleScope TidyNotes -Parameters @{ t = $Text; f = $Fallback } { Format-TidyNotesDescription -Text $t -Fallback $f } } }
+
+        It 'drops the "This note covers" preamble, quotes and markdown, and ends with a period' {
+            Format-Desc '"This note covers hiding the search box"' | Should -Be 'Hiding the search box.'
+            Format-Desc '> **The note describes** git branches.' | Should -Not -Match '^\*|^>'
+            Format-Desc 'the note explains espresso timing'      | Should -Be 'Espresso timing.'
+        }
+        It 'keeps only the first line' {
+            Format-Desc "A short description.`nAnd some chatter after it." | Should -Be 'A short description.'
+        }
+        It 'uses the fallback when the answer is empty' {
+            Format-Desc '' 'Hiding the search box' | Should -Be 'Hiding the search box.'
+        }
+        It 'limits the length' {
+            (Format-Desc ('word ' * 100)).Length | Should -BeLessOrEqual 201
+        }
+    }
+
     Context 'ConvertTo-TidyNotesTagList' {
         It 'lowercases, hyphenates, removes punctuation and duplicates, and caps the count' {
             $r = InModuleScope TidyNotes { ConvertTo-TidyNotesTagList @('AI', 'Local LLM!', 'ai', 'wsl', 'extra') }
@@ -233,6 +252,8 @@ Describe 'Invoke-TidyNotesTidy' {
         Mock Invoke-TidyNotesLlm -ModuleName TidyNotes -ParameterFilter { $Schema } { $global:TnTestDecision }
         # Distilling (calls without a schema), used for raw entries.
         Mock Invoke-TidyNotesLlm -ModuleName TidyNotes { "HEADING: Distilled later`n`nA cleaned up body for the raw entry." }
+        # The description of a new note is its own request.
+        Mock Invoke-TidyNotesLlm -ModuleName TidyNotes -ParameterFilter { $System -like 'You write a one-sentence description*' } { 'Running local models.' }
 
         Set-TestDecision @{ target = 'NEW'; newName = 'Ollama'; description = 'Running local models.'; tags = @('ai', 'ollama') }
     }
@@ -520,6 +541,42 @@ Describe 'Invoke-TidyNotesTidy' {
             $r.Failed.Count | Should -Be 0
             $r.IndexUpdated | Should -BeFalse
             (Get-Content $script:inbox -Raw) | Should -Not -Match 'tn:begin'      # the entry was filed and removed as usual
+        }
+    }
+
+    Context 'the description of a new note' {
+
+        It 'is written from the new entry alone, never seeing the other notes' {
+            Set-Content (Join-Path $env:TIDYNOTES_DIR 'WSL.md') "---`ntags: [wsl]`n---`n# WSL`n`n> Windows Subsystem for Linux: distros and networking.`n" -NoNewline
+            Set-TestDecision @{ fit = 'no'; target = 'NEW'; newName = 'Windows Taskbar'; description = 'Hiding the search box within the Windows Subsystem for Linux.'; tags = @() }
+            Add-TestEntry "## Hiding the search box`n`nSettings > Personalization > Taskbar > Search > Hidden."
+            $null = Invoke-TidyNotesTidy
+
+            Should -Invoke Invoke-TidyNotesLlm -ModuleName TidyNotes -Times 1 -Exactly -ParameterFilter {
+                $System -like 'You write a one-sentence description*' -and $Prompt -like '*Windows Taskbar*' -and
+                "$System $Prompt" -notmatch 'WSL|Subsystem' }
+            $t = Get-Content (Join-Path $env:TIDYNOTES_DIR 'Windows Taskbar.md') -Raw
+            $t | Should -Match '> Running local models\.'
+            $t | Should -Not -Match 'Subsystem'       # the contaminated one from the filing answer is not used
+        }
+
+        It 'falls back to the heading when the model cannot write one, and still creates the note' {
+            Mock Invoke-TidyNotesLlm -ModuleName TidyNotes -ParameterFilter { $System -like 'You write a one-sentence description*' } { throw 'no answer' }
+            Add-TestEntry "## Hiding the search box`n`nSettings > Personalization > Taskbar > Search > Hidden."
+            $r = Invoke-TidyNotesTidy
+            $r.Processed | Should -Be 1
+            (Get-Content (Join-Path $env:TIDYNOTES_DIR 'Ollama.md') -Raw) | Should -Match '> Hiding the search box\.'
+        }
+
+        It 'is not requested when appending to an existing note, or with -WhatIf' {
+            Set-Content (Join-Path $env:TIDYNOTES_DIR 'Git.md') "# Git`n" -NoNewline
+            Set-TestDecision @{ fit = 'clearly'; target = 'Git'; newName = ''; description = ''; tags = @() }
+            Add-TestEntry "## Rebase`n`nUse git rebase to tidy history."
+            $null = Invoke-TidyNotesTidy
+            Set-TestDecision @{ target = 'NEW'; newName = 'Something'; description = ''; tags = @() }
+            Add-TestEntry "## Another`n`nsome other text entirely"
+            $null = Invoke-TidyNotesTidy -WhatIf
+            Should -Invoke Invoke-TidyNotesLlm -ModuleName TidyNotes -Times 0 -ParameterFilter { $System -like 'You write a one-sentence description*' }
         }
     }
 

@@ -43,6 +43,47 @@ Existing tags: $tagList
 "@
 }
 
+function Format-TidyNotesDescription {
+    # One clean sentence: first line only, no markdown or quotes, no "This note covers" preamble, ending in a period.
+    param([AllowEmptyString()][AllowNull()][string]$Text, [Parameter(Mandatory)][string]$Fallback)
+
+    $lines = @(([string]$Text -split '\r?\n') | Where-Object { $_.Trim() })
+    $line  = if ($lines.Count -gt 0) { [string]$lines[0] } else { '' }   # selecting from nothing would give $null
+    $d = $line.Trim() -replace '^[>#*\s"''`]+', '' -replace '[*\s"''`]+$', ''
+    $d = $d -replace '(?i)^(this|the) note (covers|is about|describes|explains|discusses|details|outlines|documents|summarizes|records|contains|provides)\s+', ''
+    $d = ($d -replace '\s+', ' ').Trim()
+    if (-not $d) { $d = $Fallback.Trim() }
+    if ($d.Length -gt 200) { $d = $d.Substring(0, 200).Trim() }
+    $d = $d.Substring(0, 1).ToUpperInvariant() + $d.Substring(1)
+    if ($d -notmatch '[.!?]$') { $d += '.' }
+    $d
+}
+
+function Get-TidyNotesNoteDescription {
+    <#
+    Writes the one-line description of a NEW note. It is a separate request that sees only the new note's
+    name and first entry. When the description came from the filing request, which lists every existing
+    note, small models borrowed from that list (a taskbar tip was described as part of the WSL note).
+    If this fails, the entry's heading is used, so creating a note never depends on it.
+    #>
+    param(
+        [Parameter(Mandatory)][string]$Name,
+        [Parameter(Mandatory)]$Fragment
+    )
+
+    $system = 'You write a one-sentence description of what a personal note covers. Use only the information given: add no other tools, products or topics. At most 20 words. Answer with the sentence only, no preamble.'
+    $body   = if ($Fragment.Body.Length -gt 1500) { $Fragment.Body.Substring(0, 1500) } else { $Fragment.Body }
+
+    $answer = ''
+    try {
+        $answer = Invoke-TidyNotesLlm -Stage Tidy -System $system `
+            -Prompt "Note name: $Name`n`nFirst entry:`n$($Fragment.Heading)`n$body"
+    }
+    catch { Write-Verbose "No description from the model, using the heading: $($_.Exception.Message)" }
+
+    Format-TidyNotesDescription -Text $answer -Fallback $Fragment.Heading
+}
+
 function Test-TidyNotesNoteMentioned {
     <#
     Deterministic evidence that a snippet belongs to a note: a word of the note's name, or one of its
