@@ -13,6 +13,12 @@
         'Test-TidyNotesOllama'
         'Invoke-TidyNotesCapture'
         'Invoke-TidyNotesTidy'
+        'Get-TidyNotesNote'
+        'Search-TidyNotesNote'
+        'Show-TidyNotesNote'
+        'Edit-TidyNotesNote'
+        'notes'
+        'editnote'
     )
     CmdletsToExport   = @()
     VariablesToExport = @()

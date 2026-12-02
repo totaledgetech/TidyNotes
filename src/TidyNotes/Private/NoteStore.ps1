@@ -63,6 +63,7 @@ function Get-TidyNotesIndex {
                 Path        = $_.FullName
                 Tags        = $tags
                 Description = $desc
+                Updated     = $_.LastWriteTime
             }
         })
 }
