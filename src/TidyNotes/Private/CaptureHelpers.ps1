@@ -130,10 +130,14 @@ function Get-TidyNotesFragment {
     #>
     param(
         [Parameter(Mandatory)][string]$Text,
-        [Parameter(Mandatory)][ValidateSet('Capture', 'Tidy')][string]$Stage
+        [Parameter(Mandatory)][ValidateSet('Capture', 'Tidy')][string]$Stage,
+        # Overrides the configured model for this call (used by the benchmark).
+        [string]$Model
     )
 
     $config = Get-TidyNotesConfig
+    $modelArgs = @{}
+    if ($Model) { $modelArgs['Model'] = $Model }
 
     # Leave room in the context window for the instructions and the answer (about 3 chars/token).
     $maxChars = [Math]::Max(2000, ([int]$config.NumCtx - 1500) * 3)
@@ -144,7 +148,7 @@ function Get-TidyNotesFragment {
     $bodies  = [System.Collections.Generic.List[string]]::new()
 
     foreach ($chunk in $chunks) {
-        $answer = Invoke-TidyNotesLlm -Stage $Stage -System $system `
+        $answer = Invoke-TidyNotesLlm -Stage $Stage -System $system @modelArgs `
             -Prompt "<<<`n$chunk`n>>>" -WarningVariable truncated -WarningAction SilentlyContinue
 
         if ($truncated) { throw 'The text was too long for the model context window.' }

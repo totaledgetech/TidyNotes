@@ -97,8 +97,13 @@ function Get-TidyNotesFilingDecision {
     param(
         [Parameter(Mandatory)]$Fragment,
         [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Index,
-        [Parameter(Mandatory)][string]$NotesDir
+        [Parameter(Mandatory)][string]$NotesDir,
+        # Overrides the configured model for this call (used by the benchmark).
+        [string]$Model
     )
+
+    $modelArgs = @{}
+    if ($Model) { $modelArgs['Model'] = $Model }
 
     $snippet    = "$($Fragment.Heading)`n$($Fragment.Body)"
     $candidates = @(Select-TidyNotesCandidates -Index $Index -Text $snippet)
@@ -120,7 +125,7 @@ function Get-TidyNotesFilingDecision {
     # Keep the prompt small for small models: the start of a long snippet is enough to classify it.
     $bodyForModel = if ($Fragment.Body.Length -gt 3000) { $Fragment.Body.Substring(0, 3000) } else { $Fragment.Body }
 
-    $answer = Invoke-TidyNotesLlm -Stage Tidy -Schema $schema `
+    $answer = Invoke-TidyNotesLlm -Stage Tidy -Schema $schema @modelArgs `
         -System (Get-TidyNotesFilingPrompt -Candidates $candidates -Vocabulary $vocabulary) `
         -Prompt "Snippet to file:`n`nHeading: $($Fragment.Heading)`n`n$bodyForModel"
 

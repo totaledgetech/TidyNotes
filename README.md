@@ -118,6 +118,21 @@ ollama pull qwen3.8:27b
 Set-TidyNotesConfig -Name TidyModel -Value qwen3.8:27b
 ```
 
+### Choosing a model with data
+
+`Test-TidyNotesModel` runs the same samples through any models you name and tells you which is fastest while still good enough. Your settings are not changed.
+
+```powershell
+Test-TidyNotesModel                                       # the models in your config
+Test-TidyNotesModel -Model gemma3:4b, qwen3.8:27b         # compare (Tab completes installed models)
+Test-TidyNotesModel -Model gemma3:4b -Quick               # a fast check
+Test-TidyNotesModel -Model gemma3:4b -Repeat 3            # small models vary, so repeat for a truer score
+```
+
+- **Capture** is scored on messy samples (a Reddit thread, a script with chatter, a JSON config, a short tip, a long thread): the commands and facts must survive, the usernames and chatter must go, and the result must be well formed.
+- **Tidy** is scored on whether the real filing logic puts 10 snippets in the right note. A wrong answer is either a **Duplicate** (a new note although one existed) or **Misfiled** (the wrong note).
+- The report shows score, time per call, load time and size, then recommends the **fastest model that reaches the quality bar** (90% for capture, 80% for tidy). Use `-PassThru` to get the results as objects, including exactly which checks failed.
+
 ## Settings
 
 Stored in `%APPDATA%\TidyNotes\config.json`; change them with `Set-TidyNotesConfig -Name <setting> -Value <value>` (Tab completes the names). `Get-TidyNotesConfig` shows what is in effect.

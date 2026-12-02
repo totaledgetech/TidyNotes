@@ -35,3 +35,13 @@ Register-ArgumentCompleter -CommandName 'Set-TidyNotesConfig' -ParameterName 'Na
         [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
     }
 }
+
+Register-ArgumentCompleter -CommandName 'Test-TidyNotesModel' -ParameterName 'Model' -ScriptBlock {
+    param($commandName, $parameterName, $wordToComplete)
+    try {
+        Get-TidyNotesInstalledModel | Where-Object { $_.Name -like "$wordToComplete*" } | ForEach-Object {
+            [System.Management.Automation.CompletionResult]::new($_.Name, $_.Name, 'ParameterValue', "$($_.Name) ($($_.SizeGB) GB)")
+        }
+    }
+    catch { }
+}
