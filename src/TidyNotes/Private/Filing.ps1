@@ -65,6 +65,28 @@ function Test-TidyNotesNoteMentioned {
     $false
 }
 
+function Test-TidyNotesNoteVocabularyOverlap {
+    <#
+    Weaker evidence: the snippet shares at least one meaningful word with the note's description.
+    Used to back up a "clearly fits" rating from a small model, which is sometimes wrong.
+    #>
+    param(
+        [Parameter(Mandatory)]$Note,
+        [Parameter(Mandatory)][string]$Text
+    )
+
+    $filler = @('about', 'also', 'and', 'are', 'for', 'from', 'have', 'how', 'into', 'note', 'notes',
+        'that', 'the', 'their', 'this', 'with', 'your', 'using', 'used', 'use', 'when', 'what', 'which', 'will')
+
+    $words = @{}
+    foreach ($m in [regex]::Matches($Text.ToLowerInvariant(), '[a-z0-9]+')) { $words[$m.Value] = $true }
+
+    foreach ($m in [regex]::Matches(([string]$Note.Description).ToLowerInvariant(), '[a-z0-9]{4,}')) {
+        if ($m.Value -notin $filler -and $words[$m.Value]) { return $true }
+    }
+    $false
+}
+
 function Get-TidyNotesFilingDecision {
     <#
     Decides where a fragment goes. Returns Name, Path, IsNew, Description and Tags.
@@ -107,15 +129,21 @@ function Get-TidyNotesFilingDecision {
 
     $tags = ConvertTo-TidyNotesTagList $answer['tags']
 
-    # An existing note chosen from the list (case-insensitive, trimmed). It is accepted when the model
-    # judged the fit clear (a missing fit is accepted too), or when the note is actually mentioned in
-    # the snippet. A weak pick with no such evidence becomes a new note instead of polluting one.
+    # An existing note chosen from the list (case-insensitive, trimmed). The model proposes and plain
+    # evidence confirms, because small models rate "fit" unreliably. Accepted when:
+    #   - the note is actually mentioned in the snippet (its name or a tag), whatever the rating, or
+    #   - the model says "clearly" AND the snippet shares vocabulary with the note's description, or
+    #   - no rating was given (older answers).
+    # Anything else becomes a new note instead of polluting an existing one.
     $target = ([string]$answer['target']).Trim()
     $fit    = ([string]$answer['fit']).Trim()
     $match  = $null
     if ($target -and $target -ne 'NEW') {
         $chosen = $Index | Where-Object { $_.Name -eq $target } | Select-Object -First 1
-        if ($chosen -and (-not $fit -or $fit -eq 'clearly' -or (Test-TidyNotesNoteMentioned -Note $chosen -Text $snippet))) {
+        if ($chosen -and (
+                -not $fit -or
+                (Test-TidyNotesNoteMentioned -Note $chosen -Text $snippet) -or
+                ($fit -eq 'clearly' -and (Test-TidyNotesNoteVocabularyOverlap -Note $chosen -Text $snippet)))) {
             $match = $chosen
         }
     }
