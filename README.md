@@ -56,6 +56,15 @@ Uninstalling leaves your notes, settings, Ollama and its models alone.
 
 A silent "Capturing…" / "Tidying…" toast appears at once and is replaced by the result. Problems get their own toast: Ollama not running, a model not installed, or entries that failed and stayed in the inbox.
 
+#### Why two hotkeys?
+
+Capturing and filing are different jobs, so they are separate on purpose:
+
+- **Win + ;** is for the moment you find something worth keeping. It has to be instant and never interrupt what you are doing, so it uses a **small, fast-loading model** just to boil the text down and drop it in `inbox.md`. Press it as many times as you like (there is no limit): every press adds another entry, and it is safe to keep capturing while a tidy is running.
+- **Win + Z** is for when you have a minute to spare. A **larger, more capable model** reads everything waiting in the inbox and decides where each piece belongs: an existing note, or a new one. It is slower, but it only runs when you ask, so it never gets in your way. Filing is where small models make the most mistakes, so this is where the extra capability is worth the wait.
+
+Each stage has its own model setting (`CaptureModel` and `TidyModel`), and `Test-TidyNotesModel` (see [Models](#models)) measures which model suits which job on your hardware.
+
 ### Finding your notes
 
 ```powershell
