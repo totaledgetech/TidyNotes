@@ -12,6 +12,8 @@ function Invoke-TidyNotesTidy {
           * Entries that fail stay in the inbox and are reported.
           * The inbox is backed up first, and a lock protects entries captured while tidy runs.
           * Filing the same content twice is detected and skipped.
+          * If you already use search by meaning, its index is brought up to date at the end, so the next
+            search has nothing to wait for. A problem there never makes tidy fail.
         Use -WhatIf to see what would happen without changing anything.
     .EXAMPLE
         Invoke-TidyNotesTidy -WhatIf
@@ -31,6 +33,7 @@ function Invoke-TidyNotesTidy {
         Updated    = [System.Collections.Generic.List[string]]::new()
         Duplicates = 0
         Failed     = [System.Collections.Generic.List[object]]::new()
+        IndexUpdated = $null      # $true / $false when the search index was refreshed, $null when it was not needed
     }
 
     $entries = @(Read-TidyNotesInbox -Path $config.InboxPath)
@@ -107,6 +110,21 @@ function Invoke-TidyNotesTidy {
         catch {
             # Leave the entry in the inbox and carry on with the others.
             $summary.Failed.Add([pscustomobject]@{ Stamp = $entry.Stamp; Reason = $_.Exception.Message })
+        }
+    }
+
+    # Keep the search-by-meaning index current, so the next `notes -s` has nothing to wait for. Only when an
+    # index already exists (someone who never searches by meaning should not need the embedding model), only
+    # when notes really changed, and never at the cost of the tidy itself: the notes are already filed.
+    if (-not $WhatIfPreference -and ($summary.Created.Count + $summary.Updated.Count) -gt 0 -and
+        (Test-Path -LiteralPath (Get-TidyNotesEmbeddingStorePath))) {
+        try {
+            $null = Update-TidyNotesIndex -Quiet
+            $summary.IndexUpdated = $true
+        }
+        catch {
+            $summary.IndexUpdated = $false
+            Write-Verbose "The search index was not updated: $($_.Exception.Message)"
         }
     }
 

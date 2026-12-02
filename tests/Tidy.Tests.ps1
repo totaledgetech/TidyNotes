@@ -19,6 +19,12 @@ BeforeAll {
         }
     }
 
+    function New-IndexFile {
+        # Pretends search by meaning has been used before: an index file exists.
+        New-Item -ItemType Directory (Split-Path $script:store) -Force | Out-Null
+        Set-Content $script:store '{}'
+    }
+
     function Set-TestDecision {
         # Mock bodies run in a different scope from the tests, so they share data through a global.
         param($Decision)
@@ -459,6 +465,62 @@ Describe 'Invoke-TidyNotesTidy' {
         Set-TestDecision @{ fit = 'no'; target = 'NEW'; newName = 'Digital Library'; description = 'x'; tags = @('library') }
         Add-TestEntry "## Borrowing ebooks`n`nUse the library app to borrow ebooks."
         (Invoke-TidyNotesTidy).Created | Should -Contain 'Digital Library'
+    }
+
+    Context 'keeping the search index current' {
+        BeforeEach {
+            Mock Update-TidyNotesIndex -ModuleName TidyNotes {}
+            $script:store = InModuleScope TidyNotes { Get-TidyNotesEmbeddingStorePath }
+        }
+        AfterEach { Remove-Item $script:store -Force -ErrorAction SilentlyContinue }
+
+
+        It 'updates the index after filing when an index already exists' {
+            New-IndexFile
+            Add-TestEntry "## One`n`nsomething worth keeping"
+            $r = Invoke-TidyNotesTidy
+            Should -Invoke Update-TidyNotesIndex -ModuleName TidyNotes -Times 1 -Exactly
+            $r.IndexUpdated | Should -BeTrue
+        }
+
+        It 'leaves the index alone when search by meaning has never been used' {
+            Add-TestEntry "## One`n`nsomething worth keeping"
+            $r = Invoke-TidyNotesTidy
+            Should -Invoke Update-TidyNotesIndex -ModuleName TidyNotes -Times 0
+            $r.IndexUpdated | Should -BeNullOrEmpty
+        }
+
+        It 'does not update the index when no note changed' {
+            New-IndexFile
+            (Invoke-TidyNotesTidy).Status | Should -Be 'Empty'
+            Add-TestEntry "## One`n`nthe very same text"
+            $null = Invoke-TidyNotesTidy
+            Should -Invoke Update-TidyNotesIndex -ModuleName TidyNotes -Times 1 -Exactly       # the first real filing only
+            Add-TestEntry "## Again`n`nthe very same text"
+            Set-TestDecision @{ target = 'Ollama'; newName = ''; description = ''; tags = @() }
+            $r = Invoke-TidyNotesTidy
+            $r.Duplicates | Should -Be 1
+            Should -Invoke Update-TidyNotesIndex -ModuleName TidyNotes -Times 1 -Exactly       # a duplicate changed nothing
+        }
+
+        It 'does not touch the index with -WhatIf' {
+            New-IndexFile
+            Add-TestEntry "## One`n`nsomething worth keeping"
+            $null = Invoke-TidyNotesTidy -WhatIf
+            Should -Invoke Update-TidyNotesIndex -ModuleName TidyNotes -Times 0
+        }
+
+        It 'never fails the tidy because the index could not be updated' {
+            New-IndexFile
+            Mock Update-TidyNotesIndex -ModuleName TidyNotes { throw 'embedding model is not installed' }
+            Add-TestEntry "## One`n`nsomething worth keeping"
+            $r = Invoke-TidyNotesTidy
+            $r.Status    | Should -Be 'Done'
+            $r.Processed | Should -Be 1
+            $r.Failed.Count | Should -Be 0
+            $r.IndexUpdated | Should -BeFalse
+            (Get-Content $script:inbox -Raw) | Should -Not -Match 'tn:begin'      # the entry was filed and removed as usual
+        }
     }
 
     It 'keeps an entry captured while tidy was running' {

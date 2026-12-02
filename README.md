@@ -91,7 +91,7 @@ notes -s how do I take back my last commit         # finds your "git reset" sect
 Each result shows a score (higher is closer in meaning), the note and section it came from, and the line it starts on. Only the best section of each note is shown, and `-Top 10` shows more notes.
 
 - Every section of every note is turned into a vector by the embedding model and kept in an index next to your settings file, **never in your notes folder**, so it is never committed.
-- The index keeps itself current: before a search it re-embeds only the notes that changed (a quick check), so there is nothing to rebuild by hand. `Update-TidyNotesIndex -Force` rebuilds everything if you ever want to.
+- The index keeps itself current: before a search it re-embeds only the notes that changed (a quick check), and once you have used semantic search, every tidy refreshes it at the end, so the next search has nothing to wait for. Notes you copy into the folder by hand are picked up by the next search. There is nothing to rebuild; `Update-TidyNotesIndex -Force` does it anyway if you ever want to.
 - Scores depend on the embedding model, so compare them within one search rather than against a fixed number.
 - The model is the `EmbeddingModel` setting. `embeddinggemma` (622 MB) is a larger alternative; after changing it, the index is rebuilt automatically.
 
