@@ -125,6 +125,7 @@ Describe 'Test-TidyNotesModel repeats, thinking and reliability' {
 
     It 'uses the configured thinking setting for each stage when -Thinking is not given' {
         Set-TidyNotesConfig -Name CaptureThinking -Value off
+        Set-TidyNotesConfig -Name TidyThinking -Value auto
         $r = Test-TidyNotesModel -Model good:1b -Quick -PassThru
         ($r | Where-Object Stage -eq 'Capture').Thinking | Should -Be 'off'
         ($r | Where-Object Stage -eq 'Tidy').Thinking    | Should -Be 'auto'

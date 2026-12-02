@@ -64,6 +64,20 @@ function Invoke-TidyNotesLlm {
 
     $text = [string]$response.message.content
 
+    # An empty answer usually means a thinking model used its whole context window reasoning
+    # (done_reason "length"), leaving no room to answer. Say so, and say what to do.
+    if ([string]::IsNullOrWhiteSpace($text)) {
+        $thought = ([string]$response.message.thinking).Length -gt 0
+        $message = "The model '$Model' returned no answer"
+        if ($thought -and $response.eval_count) { $message += " after $($response.eval_count) tokens of thinking" }
+        $message += '.'
+        if ($thought -or $response.done_reason -eq 'length') {
+            $message += " A thinking model can use up its whole context window reasoning. Turn thinking off with: Set-TidyNotesConfig -Name ${Stage}Thinking -Value off"
+        }
+        $record = New-OllamaErrorRecord 'OllamaBadOutput' InvalidResult $message $Model
+        $PSCmdlet.ThrowTerminatingError($record)
+    }
+
     if ($Schema) {
         try {
             return $text | ConvertFrom-Json -AsHashtable -ErrorAction Stop

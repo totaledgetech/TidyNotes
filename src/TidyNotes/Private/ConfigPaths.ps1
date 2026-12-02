@@ -20,9 +20,11 @@ function Get-TidyNotesDefaults {
         # input, so we set it explicitly. Raise it for long captures if your hardware allows.
         NumCtx       = '8192'
         # Thinking models (for example qwen3 and gemma4) reason before they answer, which is slower.
-        # auto = the model's own default, off = switch thinking off. Measure the effect with Test-TidyNotesModel -Thinking Auto, Off.
-        CaptureThinking = 'auto'
-        TidyThinking    = 'auto'
+        # off = switch thinking off (fast, and safe: a small thinking model can overthink until it runs out of context
+        # and give no answer). auto = the model's own default, which can be a little more accurate on large models.
+        # Measure the effect with Test-TidyNotesModel -Thinking Auto, Off.
+        CaptureThinking = 'off'
+        TidyThinking    = 'off'
         # Program used by editnote. Falls back to $env:EDITOR, then notepad, if it is not installed.
         Editor       = 'nvim'
     }

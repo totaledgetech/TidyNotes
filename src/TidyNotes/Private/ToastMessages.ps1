@@ -48,6 +48,7 @@ function ConvertTo-TidyNotesToastMessage {
                 $why = switch -Regex ([string]$Result.ErrorId) {
                     'OllamaUnreachable'   { "Ollama isn't running. It will be distilled at tidy." }
                     'OllamaTimeout'       { 'Ollama timed out. It will be distilled at tidy.' }
+                    'OllamaBadOutput'     { 'The model gave no usable answer. It will be retried at tidy.' }
                     'OllamaModelNotFound' {
                         $pull = [regex]::Match([string]$Result.Reason, 'ollama pull \S+').Value
                         if ($pull) { "Model not installed. Run: $pull" } else { 'Model not installed.' }

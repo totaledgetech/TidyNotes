@@ -108,6 +108,7 @@ One title per note, written once when the note is created. New captures are appe
 For each inbox entry the model proposes a note from your existing ones, and plain checks confirm it, because small models are not always reliable:
 
 - the model's choice is accepted if the note is actually **mentioned** in the snippet (its name or a tag), or if the model rates the fit as clear **and** the snippet shares vocabulary with the note's description;
+- the model's own words are read too: small models often name the note they mean without choosing it (a suggested name like "PowerShell execution policy"), so a suggested name that contains an existing note's name as a whole word is filed into that note, as is a tag that names a note when the snippet also fits its description. This is what stops near-duplicates such as "Ollama Models" next to "Ollama";
 - anything else becomes a **new note** rather than polluting an existing one;
 - note names are sanitized, matched case-insensitively against what exists, and filing the same content twice is detected and skipped;
 - tags do not spread onto existing notes unless they are already in use.

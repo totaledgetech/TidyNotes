@@ -304,7 +304,7 @@ function Measure-TidyNotesModelStage {
                 $isRight = ($score.Outcome -eq 'Correct')
                 if ($isRight) { $passed++ }
                 else { $failures.Add("$($case.Name): $($score.Outcome) (expected $($case.Expect), got $(if ($score.Got) { $score.Got } else { $failure }))") }
-                & $Say ("  tidy     {0,-22} {1,-9} expected {2,-10} got {3,-10} {4:N1} s" -f $case.Name, $score.Outcome, $case.Expect, $score.Got, $watch.Elapsed.TotalSeconds) $(if ($isRight) { 'Gray' } else { 'Yellow' })
+                & $Say ("  tidy     {0,-22} {1,-9} expected {2,-10} got {3,-10} {4:N1} s" -f $case.Name, $score.Outcome, $case.Expect, $(if ($score.Got) { $score.Got } else { 'error: ' + (Limit-TidyNotesToastText $failure 70) }), $watch.Elapsed.TotalSeconds) $(if ($isRight) { 'Gray' } else { 'Yellow' })
             }
 
             $seconds.Add($watch.Elapsed.TotalSeconds)

@@ -63,7 +63,15 @@ Describe 'Ollama client' {
             }
         }
 
-        It 'does not send think unless thinking is turned off' {
+        It 'turns thinking off by default, so a small thinking model cannot run out of room' {
+            Mock Invoke-RestMethod -ModuleName TidyNotes { @{ message = @{ content = 'x' } } }
+            $null = Invoke-TidyNotesLlm -Stage Capture -Prompt 'hi'
+            $null = Invoke-TidyNotesLlm -Stage Tidy -Prompt 'hi'
+            Should -Invoke Invoke-RestMethod -ModuleName TidyNotes -Times 2 -Exactly -ParameterFilter { ($Body | ConvertFrom-Json).think -eq $false }
+        }
+
+        It 'does not send think when the setting is auto' {
+            Set-TidyNotesConfig -Name CaptureThinking -Value auto
             Mock Invoke-RestMethod -ModuleName TidyNotes { @{ message = @{ content = 'x' } } }
             $null = Invoke-TidyNotesLlm -Stage Capture -Prompt 'hi'
             Should -Invoke Invoke-RestMethod -ModuleName TidyNotes -Times 1 -Exactly -ParameterFilter { -not ($Body | ConvertFrom-Json).PSObject.Properties['think'] }
@@ -71,6 +79,7 @@ Describe 'Ollama client' {
 
         It 'sends think=false when the stage setting is off, and only for that stage' {
             Set-TidyNotesConfig -Name CaptureThinking -Value off
+            Set-TidyNotesConfig -Name TidyThinking -Value auto
             Mock Invoke-RestMethod -ModuleName TidyNotes { @{ message = @{ content = 'x' } } }
             $null = Invoke-TidyNotesLlm -Stage Capture -Prompt 'hi'
             Should -Invoke Invoke-RestMethod -ModuleName TidyNotes -Times 1 -Exactly -ParameterFilter { ($Body | ConvertFrom-Json).think -eq $false }
@@ -89,6 +98,23 @@ Describe 'Ollama client' {
 
             $null = Invoke-TidyNotesLlm -Stage Capture -Prompt 'hi' -NoThink
             Should -Invoke Invoke-RestMethod -ModuleName TidyNotes -Times 2 -Exactly -ParameterFilter { ($Body | ConvertFrom-Json).think -eq $false }
+        }
+
+        It 'explains an empty answer from a thinking model that ran out of room, and says how to fix it' {
+            Mock Invoke-RestMethod -ModuleName TidyNotes {
+                @{ message = @{ content = ''; thinking = ('x' * 500) }; done_reason = 'length'; eval_count = 7756 }
+            }
+            $schema = @{ type = 'object' }
+            $err = { Invoke-TidyNotesLlm -Stage Tidy -Prompt 'x' -Schema $schema } | Should -Throw -ErrorId '*OllamaBadOutput*' -PassThru
+            $err.Exception.Message | Should -Match '7756 tokens of thinking'
+            $err.Exception.Message | Should -Match 'Set-TidyNotesConfig -Name TidyThinking -Value off'
+        }
+
+        It 'reports a plain empty answer without blaming thinking' {
+            Mock Invoke-RestMethod -ModuleName TidyNotes { @{ message = @{ content = '' }; done_reason = 'stop' } }
+            $err = { Invoke-TidyNotesLlm -Stage Capture -Prompt 'x' } | Should -Throw -ErrorId '*OllamaBadOutput*' -PassThru
+            $err.Exception.Message | Should -Match 'returned no answer'
+            $err.Exception.Message | Should -Not -Match 'thinking'
         }
 
         It 'sends the schema as the format and returns a parsed result' {
