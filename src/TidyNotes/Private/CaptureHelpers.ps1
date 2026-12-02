@@ -122,6 +122,48 @@ function Test-TidyNotesCodeBlocksPreserved {
     $true
 }
 
+function Get-TidyNotesFragment {
+    <#
+    Distills text into @{ Heading; Body; Chunks } using the model for the given stage.
+    Throws (with a readable message) if the result cannot be trusted. Used by capture and by
+    tidy, which re-distills entries that capture had to store raw.
+    #>
+    param(
+        [Parameter(Mandatory)][string]$Text,
+        [Parameter(Mandatory)][ValidateSet('Capture', 'Tidy')][string]$Stage
+    )
+
+    $config = Get-TidyNotesConfig
+
+    # Leave room in the context window for the instructions and the answer (about 3 chars/token).
+    $maxChars = [Math]::Max(2000, ([int]$config.NumCtx - 1500) * 3)
+    $chunks   = @(Split-TidyNotesText -Text $Text -MaxChars $maxChars)
+
+    $system  = Get-TidyNotesCapturePrompt
+    $heading = $null
+    $bodies  = [System.Collections.Generic.List[string]]::new()
+
+    foreach ($chunk in $chunks) {
+        $answer = Invoke-TidyNotesLlm -Stage $Stage -System $system `
+            -Prompt "<<<`n$chunk`n>>>" -WarningVariable truncated -WarningAction SilentlyContinue
+
+        if ($truncated) { throw 'The text was too long for the model context window.' }
+
+        $parsed = ConvertFrom-TidyNotesCaptureAnswer -Answer $answer
+        if (-not $heading) { $heading = $parsed.Heading }
+        if ($parsed.Body) { $bodies.Add($parsed.Body) }
+    }
+
+    $body = ($bodies -join "`n`n").Trim()
+
+    if ($body.Length -lt 10) { throw 'The model returned an empty result.' }
+    if (-not (Test-TidyNotesCodeBlocksPreserved -Original $Text -Result $body)) {
+        throw 'The model altered a code block, so the original text was kept.'
+    }
+
+    [pscustomobject]@{ Heading = $heading; Body = $body; Chunks = $chunks.Count }
+}
+
 function Add-TidyNotesInboxEntry {
     <#
     Appends one entry to the inbox, wrapped in marker comments so tidy can parse it reliably.
@@ -138,15 +180,18 @@ function Add-TidyNotesInboxEntry {
     $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm'
     $entry = "<!-- tn:begin $stamp $Status -->`n$safe`n<!-- tn:end -->`n`n"
 
-    # Retry briefly in case another process (for example tidy) has the file open.
-    for ($attempt = 1; $attempt -le 5; $attempt++) {
-        try {
-            [System.IO.File]::AppendAllText($Path, $entry, [System.Text.UTF8Encoding]::new($false))
-            return
-        }
-        catch [System.IO.IOException] {
-            if ($attempt -eq 5) { throw }
-            Start-Sleep -Milliseconds 200
+    # Hold the inbox lock so tidy cannot rewrite the file between our write and its own.
+    # Retry briefly in case another process (an editor, a sync client) has the file open.
+    Invoke-TidyNotesInboxLock {
+        for ($attempt = 1; $attempt -le 5; $attempt++) {
+            try {
+                [System.IO.File]::AppendAllText($Path, $entry, [System.Text.UTF8Encoding]::new($false))
+                return
+            }
+            catch [System.IO.IOException] {
+                if ($attempt -eq 5) { throw }
+                Start-Sleep -Milliseconds 200
+            }
         }
     }
 }

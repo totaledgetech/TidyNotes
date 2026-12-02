@@ -52,39 +52,16 @@ function Invoke-TidyNotesCapture {
     if ($NoDistill) { return & $saveRaw 'Distilling was skipped (NoDistill).' }
 
     try {
-        # Leave room in the context window for the instructions and the answer (about 3 chars/token).
-        $maxChars = [Math]::Max(2000, ([int]$config.NumCtx - 1500) * 3)
-        $chunks   = @(Split-TidyNotesText -Text $text -MaxChars $maxChars)
-        $result.Chunks = $chunks.Count
-
-        $system  = Get-TidyNotesCapturePrompt
-        $heading = $null
-        $bodies  = [System.Collections.Generic.List[string]]::new()
-
-        foreach ($chunk in $chunks) {
-            $answer = Invoke-TidyNotesLlm -Stage Capture -System $system `
-                -Prompt "<<<`n$chunk`n>>>" -WarningVariable truncated -WarningAction SilentlyContinue
-
-            if ($truncated) { throw 'The text was too long for the model context window.' }
-
-            $parsed = ConvertFrom-TidyNotesCaptureAnswer -Answer $answer
-            if (-not $heading) { $heading = $parsed.Heading }
-            if ($parsed.Body) { $bodies.Add($parsed.Body) }
-        }
-
-        $body = ($bodies -join "`n`n").Trim()
-
-        if ($body.Length -lt 10) { throw 'The model returned an empty result.' }
-        if (-not (Test-TidyNotesCodeBlocksPreserved -Original $text -Result $body)) {
-            throw 'The model altered a code block, so the original text was kept.'
-        }
+        $fragment = Get-TidyNotesFragment -Text $text -Stage Capture
     }
     catch {
         return & $saveRaw $_.Exception.Message
     }
 
-    Add-TidyNotesInboxEntry -Path $config.InboxPath -Status distilled -Content "## $heading`n`n$body"
+    Add-TidyNotesInboxEntry -Path $config.InboxPath -Status distilled `
+        -Content "## $($fragment.Heading)`n`n$($fragment.Body)"
     $result.Status  = 'Distilled'
-    $result.Heading = $heading
+    $result.Heading = $fragment.Heading
+    $result.Chunks  = $fragment.Chunks
     [pscustomobject]$result
 }
