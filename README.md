@@ -22,7 +22,7 @@ A small personal knowledge engine for Windows. Copy text from anywhere (a long R
 You need Windows 10/11 and [winget](https://learn.microsoft.com/windows/package-manager/winget/) (included with current Windows).
 
 ```powershell
-git clone https://github.com/<you>/TidyNotes.git
+git clone https://github.com/totaledgetech/TidyNotes.git
 cd TidyNotes
 .\install.ps1
 ```
