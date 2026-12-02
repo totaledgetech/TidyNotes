@@ -9,10 +9,18 @@ function Test-TidyNotesOllama {
         Test-TidyNotesOllama
     #>
     [CmdletBinding()]
-    param()
+    param(
+        # Check only the model one stage needs. The default checks both.
+        [ValidateSet('All', 'Capture', 'Tidy')][string]$Stage = 'All'
+    )
 
     $config   = Get-TidyNotesConfig
-    $required = @($config.CaptureModel, $config.TidyModel) | Select-Object -Unique
+    $required = switch ($Stage) {
+        'Capture' { @($config.CaptureModel) }
+        'Tidy'    { @($config.TidyModel) }
+        default   { @($config.CaptureModel, $config.TidyModel) | Select-Object -Unique }
+    }
+    $required = @($required)
 
     $result = [ordered]@{
         Ready     = $false
