@@ -4,7 +4,6 @@ A small personal knowledge engine for Windows. Copy text from anywhere (a long R
 
 ![How TidyNotes works: Win+; distills the clipboard into the inbox, Win+Z files it into your notes, and notes finds it again](assets/tidynotes-flow.drawio.png)
 
-<sub>The diagram source is [`assets/tidynotes-flow.drawio`](assets/tidynotes-flow.drawio). The PNG also embeds it, so you can open either file in [draw.io](https://www.drawio.com) to edit.</sub>
 
 - **Local and private.** Runs on [Ollama](https://ollama.com). Defaults to a 4B model (`gemma3:4b`) that works on a laptop; use a bigger one for better filing.
 - **Plain markdown.** Your notes are ordinary `.md` files you can read, edit and back up however you like.
