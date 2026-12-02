@@ -1,0 +1,8 @@
+# Normalize line endings: text files are stored with LF in the repo and checked out with LF
+# on every platform. This matters most for the bash scripts in legacy/wsl, which break
+# if they ever get CRLF line endings (stray \r characters).
+* text=auto eol=lf
+
+# Binary files: never touch.
+*.png binary
+*.zip binary
