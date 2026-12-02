@@ -5,7 +5,7 @@ function Install-TidyNotes {
     .DESCRIPTION
         1. Installs what is missing (Ollama, AutoHotkey, glow, BurntToast; optionally Neovim) with winget.
         2. Chooses and creates your notes folder and saves it in the config.
-        3. Starts Ollama and pulls the configured models.
+        3. Starts Ollama and pulls the configured models, plus the small embedding model used for search by meaning.
         4. Adds one block to your PowerShell profile that imports the module (notes, editnote, tab completion).
         5. Starts the hotkeys now and at every logon (Win+; captures, Win+Z tidies).
         Use -WhatIf to see what would happen without changing anything.
@@ -22,6 +22,7 @@ function Install-TidyNotes {
         [string]$NotesDir,
         [string]$CaptureModel,
         [string]$TidyModel,
+        [string]$EmbeddingModel,
         [switch]$SkipDependencies,
         [switch]$SkipModels,
         [switch]$SkipHotkeys,
@@ -109,6 +110,7 @@ function Install-TidyNotes {
         if ($NotesDir -ne $current.NotesDir) { Set-TidyNotesConfig -Name NotesDir -Value $NotesDir }
         if ($CaptureModel) { Set-TidyNotesConfig -Name CaptureModel -Value $CaptureModel }
         if ($TidyModel)    { Set-TidyNotesConfig -Name TidyModel -Value $TidyModel }
+        if ($EmbeddingModel) { Set-TidyNotesConfig -Name EmbeddingModel -Value $EmbeddingModel }
 
         $config = Initialize-TidyNotes
         & $report 'Notes folder' 'OK' $config.NotesDir
@@ -145,6 +147,17 @@ function Install-TidyNotes {
                 else { & $report "Model $model" 'Failed' "ollama pull $model failed. Run it yourself and try again." }
             }
             if (-not @((Test-TidyNotesOllama).Missing).Count) { & $report 'Models' 'OK' 'all configured models are installed' }
+
+            # The embedding model powers search by meaning (notes -s). It is a small extra (about 274 MB),
+            # so failing to get it is a warning, not a failure: everything else works without it.
+            $embed = [string](Get-TidyNotesConfig).EmbeddingModel
+            $have  = @(Get-TidyNotesInstalledModel | Where-Object { $_.Name -eq $embed -or $_.Name -eq "${embed}:latest" })
+            if ($have.Count -gt 0) { & $report "Model $embed" 'OK' 'found (search by meaning)' }
+            else {
+                Write-Host "      pulling $embed for search by meaning (small)..." -ForegroundColor DarkGray
+                if ((Invoke-OllamaCli -Arguments @('pull', $embed)) -eq 0) { & $report "Model $embed" 'OK' 'pulled (search by meaning)' }
+                else { & $report "Model $embed" 'Warning' "ollama pull $embed failed, so notes -s will not work yet. Run it yourself later." }
+            }
         }
     }
 
@@ -183,13 +196,13 @@ function Install-TidyNotes {
     # Summary ---------------------------------------------------------------------------------
     $gpu = Get-TidyNotesGpuMemoryMB
     if ($gpu -and $gpu -ge 16000) {
-        Write-Host ("`nYour GPU has {0:N0} GB. For better filing you can use a larger model for tidy, for example:" -f ($gpu / 1024)) -ForegroundColor DarkGray
-        Write-Host '  ollama pull qwen3.8:27b; Set-TidyNotesConfig -Name TidyModel -Value qwen3.8:27b' -ForegroundColor DarkGray
+        Write-Host ("`nYour GPU has {0:N0} GB, so larger models are an option. To compare models on your hardware:" -f ($gpu / 1024)) -ForegroundColor DarkGray
+        Write-Host '  Test-TidyNotesModel -Model <model>, <model>' -ForegroundColor DarkGray
     }
 
     $bad = @($results | Where-Object Status -in 'Failed', 'Warning')
     if ($bad.Count -eq 0 -and -not $WhatIfPreference) {
-        Write-Host "`nDone. Copy some text and press Win+; to capture it, then Win+Z to file it. Try: notes" -ForegroundColor Green
+        Write-Host "`nDone. Copy some text and press Win+; to capture it, then Win+Z to file it. Try: notes   (or search by meaning: notes -s <question>)" -ForegroundColor Green
     }
     elseif ($bad.Count -gt 0) {
         Write-Host "`nFinished with $($bad.Count) item(s) that need attention (see above). Fix them and run the installer again." -ForegroundColor Yellow

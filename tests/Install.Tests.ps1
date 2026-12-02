@@ -122,6 +122,7 @@ Describe 'Install-TidyNotes' {
         $global:TnPulled  = @()            # models that were pulled
         $global:TnMissing = @('gemma3:4b') # models Ollama does not have yet
         $global:TnStarted = 0              # times the hotkeys were started
+        $global:TnHave    = @()            # models Ollama already has (besides the missing ones above)
 
         Mock Test-TidyNotesDependency -ModuleName TidyNotes { if ($global:TnDeps -contains $Name) { "C:\fake\$Name.exe" } }
         Mock Install-TidyNotesDependency -ModuleName TidyNotes {
@@ -136,7 +137,8 @@ Describe 'Install-TidyNotes' {
             $missing = @($global:TnMissing | Where-Object { $_ -notin $global:TnPulled })
             [pscustomobject]@{ Ready = ($missing.Count -eq 0); Reachable = $true; Missing = $missing; Message = 'x' }
         }
-        Mock Invoke-OllamaCli -ModuleName TidyNotes { $global:TnPulled += $Arguments[1]; 0 }
+        Mock Invoke-OllamaCli -ModuleName TidyNotes { $global:TnPulled += $Arguments[1]; $global:TnHave += $Arguments[1]; 0 }
+        Mock Get-TidyNotesInstalledModel -ModuleName TidyNotes { @($global:TnHave | ForEach-Object { [pscustomobject]@{ Name = $_; SizeGB = 0.3 } }) }
         Mock Start-TidyNotesHotkeys -ModuleName TidyNotes { $global:TnStarted++ }
         Mock New-TidyNotesShortcut -ModuleName TidyNotes { Set-Content $Path 'fake shortcut' }
         Mock Get-TidyNotesGpuMemoryMB -ModuleName TidyNotes { $null }
@@ -145,7 +147,7 @@ Describe 'Install-TidyNotes' {
     AfterEach {
         Remove-Item $script:tmp -Recurse -Force -ErrorAction SilentlyContinue
         Remove-Item Env:\TIDYNOTES_CONFIG -ErrorAction SilentlyContinue
-        Remove-Variable TnDeps, TnInstall, TnPulled, TnMissing, TnStarted -Scope Global -ErrorAction SilentlyContinue
+        Remove-Variable TnDeps, TnInstall, TnPulled, TnMissing, TnStarted, TnHave -Scope Global -ErrorAction SilentlyContinue
     }
 
 
@@ -157,7 +159,7 @@ Describe 'Install-TidyNotes' {
         $global:TnInstall | Should -Contain 'AutoHotkey.AutoHotkey'
         $global:TnInstall | Should -Contain 'charmbracelet.glow'
         $global:TnInstall | Should -Contain 'BurntToast'
-        $global:TnPulled  | Should -Be @('gemma3:4b')
+        $global:TnPulled  | Should -Be @('gemma3:4b', 'nomic-embed-text')     # the chat model and the embedding model
 
         Test-Path (Join-Path $script:notes 'inbox.md') | Should -BeTrue
         (Get-Content (Join-Path $script:notes '.gitignore') -Raw) | Should -Match '(?s)\.backup/.*inbox\.md'
@@ -257,6 +259,34 @@ Describe 'Install-TidyNotes' {
         ($r | Where-Object Step -eq 'Models').Status | Should -Be 'Failed'
         Test-Path (Join-Path $script:notes 'inbox.md') | Should -BeTrue
         Test-Path $script:prof | Should -BeTrue
+    }
+
+    It 'does not pull the embedding model again when Ollama already has it' {
+        $global:TnHave = @('nomic-embed-text:latest')
+        $r = Invoke-Install
+        $global:TnPulled | Should -Be @('gemma3:4b')
+        ($r | Where-Object Step -eq 'Model nomic-embed-text').Detail | Should -Match 'found'
+    }
+
+    It 'treats a failed embedding pull as a warning, not a failure, because search by meaning is optional' {
+        Mock Invoke-OllamaCli -ModuleName TidyNotes { if ($Arguments[1] -eq 'nomic-embed-text') { 1 } else { $global:TnPulled += $Arguments[1]; 0 } }
+        $r = Invoke-Install
+        $row = $r | Where-Object Step -eq 'Model nomic-embed-text'
+        $row.Status | Should -Be 'Warning'
+        $row.Detail | Should -Match 'notes -s'
+        ($r | Where-Object Step -eq 'Models').Status | Should -Be 'OK'          # the essential models are fine
+        Test-Path $script:prof | Should -BeTrue                                  # and the install carried on
+    }
+
+    It 'saves and pulls a chosen embedding model' {
+        $null = Invoke-Install @{ EmbeddingModel = 'embeddinggemma' }
+        (Get-TidyNotesConfig).EmbeddingModel | Should -Be 'embeddinggemma'
+        $global:TnPulled | Should -Contain 'embeddinggemma'
+    }
+
+    It 'does not pull the embedding model when models are skipped' {
+        $null = Invoke-Install @{ SkipModels = $true }
+        $global:TnPulled | Should -BeNullOrEmpty
     }
 
     It 'reports a failed model pull' {

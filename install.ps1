@@ -9,6 +9,7 @@
       .\install.ps1                      ask where the notes should live, then set everything up
       .\install.ps1 -Yes                 accept all defaults
       .\install.ps1 -NotesDir D:\Notes   choose the notes folder up front
+      .\install.ps1 -TidyModel <model>   choose models (-CaptureModel, -TidyModel, -EmbeddingModel)
       .\install.ps1 -WhatIf              show what would happen, change nothing
       .\install.ps1 -Uninstall           remove the profile block and the logon shortcut
 
@@ -20,6 +21,7 @@ param(
     [string]$NotesDir,
     [string]$CaptureModel,
     [string]$TidyModel,
+    [string]$EmbeddingModel,
     [switch]$SkipDependencies,
     [switch]$SkipModels,
     [switch]$SkipHotkeys,
