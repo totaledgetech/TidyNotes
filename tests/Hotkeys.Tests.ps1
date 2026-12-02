@@ -36,6 +36,12 @@ Describe 'Toast messages' {
             $t.Lines[1] | Should -Match "Ollama isn't running"
         }
 
+        It 'explains an empty or unusable model answer in plain words' {
+            $t = Get-Toast Capture ([pscustomobject]@{ Status = 'Raw'; ErrorId = 'OllamaBadOutput,Invoke-TidyNotesLlm'; Reason = 'The model returned no answer after 7756 tokens of thinking.' })
+            $t.Level    | Should -Be 'Warning'
+            $t.Lines[1] | Should -Match 'no usable answer'
+        }
+
         It 'tells you the pull command when the model is missing' {
             $t = Get-Toast Capture ([pscustomobject]@{ Status = 'Raw'; ErrorId = 'OllamaModelNotFound'; Reason = 'Install it with: ollama pull gemma3:4b' })
             $t.Lines[1] | Should -Match 'ollama pull gemma3:4b'

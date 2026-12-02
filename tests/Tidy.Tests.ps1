@@ -130,6 +130,26 @@ Describe 'Note store helpers' {
         }
     }
 
+    Context 'Find-TidyNotesNoteNamedIn' {
+        BeforeAll {
+            $script:idx = @('Git', 'Ollama', 'WSL', 'WSL Export', 'PowerShell') | ForEach-Object { [pscustomobject]@{ Name = $_ } }
+            function Find-Named { param($Text) (InModuleScope TidyNotes -Parameters @{ i = $script:idx; t = $Text } { Find-TidyNotesNoteNamedIn -Index $i -Text $t }).Name }
+        }
+        It 'finds a note named as whole words, ignoring case and punctuation' {
+            Find-Named 'powershell execution policy' | Should -Be 'PowerShell'
+            Find-Named 'Git: feature branches'       | Should -Be 'Git'
+        }
+        It 'prefers the longest matching name' {
+            Find-Named 'WSL Export tips' | Should -Be 'WSL Export'
+            Find-Named 'WSL networking'  | Should -Be 'WSL'
+        }
+        It 'does not match inside another word, and returns nothing when there is no match' {
+            Find-Named 'Digital library' | Should -BeNullOrEmpty
+            Find-Named 'Windows Taskbar' | Should -BeNullOrEmpty
+            Find-Named ''                | Should -BeNullOrEmpty
+        }
+    }
+
     Context 'Select-TidyNotesCandidates' {
         It 'returns every note when the collection is small' {
             $idx = 1..5 | ForEach-Object { [pscustomobject]@{ Name = "N$_"; Tags = @(); Description = '' } }
@@ -395,6 +415,52 @@ Describe 'Invoke-TidyNotesTidy' {
         $t | Should -Match 'tags: \[git, github\]'
         $t | Should -Not -Match 'brandnew'
     }
+    It 'files into the existing note when the name the model suggests contains its name' {
+        $ps = Join-Path $env:TIDYNOTES_DIR 'PowerShell.md'
+        Set-Content $ps "---`ntags: [powershell]`n---`n# PowerShell`n`n> Scripting tips.`n" -NoNewline
+        # A small model said "no fit" but named the topic after the note it means.
+        Set-TestDecision @{ fit = 'no'; target = 'NEW'; newName = 'PowerShell execution policy'; description = 'x'; tags = @() }
+        Add-TestEntry "## Allowing local scripts`n`nRun Set-ExecutionPolicy RemoteSigned for your own scripts."
+        $r = Invoke-TidyNotesTidy
+        $r.Updated | Should -Contain 'PowerShell'
+        @($r.Created).Count | Should -Be 0
+        (Get-Content $ps -Raw) | Should -Match 'Allowing local scripts'
+    }
+
+    It 'files into the existing note when the model tags it with the note name and the snippet fits its description' {
+        Set-Content (Join-Path $env:TIDYNOTES_DIR 'Ollama.md') "---`ntags: [ai]`n---`n# Ollama`n`n> Running local language models.`n" -NoNewline
+        Set-TestDecision @{ fit = 'partly'; target = 'NEW'; newName = 'Quantized Models'; description = 'x'; tags = @('ai', 'ollama') }
+        Add-TestEntry "## Quantization and VRAM`n`nSmaller quantized models use less VRAM."
+        (Invoke-TidyNotesTidy).Updated | Should -Contain 'Ollama'
+    }
+
+    It 'does not file into a note only because the model tagged it that way' {
+        $ps = Join-Path $env:TIDYNOTES_DIR 'PowerShell.md'
+        Set-Content $ps "---`ntags: [powershell]`n---`n# PowerShell`n`n> PowerShell scripting tips, profile and execution policy.`n" -NoNewline
+        $before = Get-Content $ps -Raw
+        # A small model tagged a registry tip "powershell" for no good reason.
+        Set-TestDecision @{ fit = 'partly'; target = 'NEW'; newName = 'Windows Context Menu'; description = 'x'; tags = @('powershell', 'windows') }
+        Add-TestEntry "## Restoring the classic context menu`n`nAdd the registry key that disables the Windows 11 compact menu."
+        $r = Invoke-TidyNotesTidy
+        $r.Created | Should -Contain 'Windows Context Menu'
+        (Get-Content $ps -Raw) | Should -Be $before
+    }
+
+    It 'still creates a new note when nothing the model said names an existing note' {
+        Set-Content (Join-Path $env:TIDYNOTES_DIR 'Git.md') "---`ntags: [git]`n---`n# Git`n" -NoNewline
+        Set-TestDecision @{ fit = 'clearly'; target = 'Git'; newName = 'Windows Taskbar'; description = 'x'; tags = @('windows', 'taskbar') }
+        Add-TestEntry "## Hiding the search box`n`nSettings > Personalization > Taskbar > Search > Hidden."
+        $r = Invoke-TidyNotesTidy
+        $r.Created | Should -Contain 'Windows Taskbar'
+    }
+
+    It 'matches whole words only, so Git does not capture Digital' {
+        Set-Content (Join-Path $env:TIDYNOTES_DIR 'Git.md') "---`ntags: [git]`n---`n# Git`n" -NoNewline
+        Set-TestDecision @{ fit = 'no'; target = 'NEW'; newName = 'Digital Library'; description = 'x'; tags = @('library') }
+        Add-TestEntry "## Borrowing ebooks`n`nUse the library app to borrow ebooks."
+        (Invoke-TidyNotesTidy).Created | Should -Contain 'Digital Library'
+    }
+
     It 'keeps an entry captured while tidy was running' {
         Mock Invoke-TidyNotesLlm -ModuleName TidyNotes -ParameterFilter { $Schema } {
             # Simulates the hotkey firing in the middle of a tidy run.

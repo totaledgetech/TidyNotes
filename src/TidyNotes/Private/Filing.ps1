@@ -87,6 +87,26 @@ function Test-TidyNotesNoteVocabularyOverlap {
     $false
 }
 
+function Find-TidyNotesNoteNamedIn {
+    <#
+    Returns the existing note whose name appears, as whole words, inside Text (the longest name wins),
+    or $null. "PowerShell execution policy" -> the PowerShell note; "Windows Taskbar" -> nothing.
+    #>
+    param(
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Index,
+        [AllowEmptyString()][AllowNull()][string]$Text
+    )
+
+    if ([string]::IsNullOrWhiteSpace($Text)) { return $null }
+    $words = ' ' + (($Text.ToLowerInvariant() -replace '[^a-z0-9]+', ' ').Trim()) + ' '
+
+    $hits = foreach ($note in $Index) {
+        $name = ($note.Name.ToLowerInvariant() -replace '[^a-z0-9]+', ' ').Trim()
+        if ($name.Length -ge 2 -and $words.Contains(" $name ")) { [pscustomobject]@{ Note = $note; Length = $name.Length } }
+    }
+    ($hits | Sort-Object Length -Descending | Select-Object -First 1).Note
+}
+
 function Get-TidyNotesFilingDecision {
     <#
     Decides where a fragment goes. Returns Name, Path, IsNew, Description and Tags.
@@ -161,6 +181,29 @@ function Get-TidyNotesFilingDecision {
         if (-not $name) { $name = ConvertTo-TidyNotesSafeName $Fragment.Heading }
         if (-not $name) { $name = 'Unsorted' }
         $match = $Index | Where-Object { $_.Name -eq $name } | Select-Object -First 1   # already exists?
+
+        # The model often names the note it means without choosing it: "PowerShell execution policy",
+        # tags such as [ollama, vram]. If that name or one of those tags contains an existing note's
+        # name as a whole word, file it there instead of creating a near-duplicate note. A snippet
+        # filed into the wrong note by the model's "clearly" has no such hint (it was named "Windows
+        # Taskbar" when it chose Git), so it still becomes a new note.
+        if (-not $match) {
+            $match = Find-TidyNotesNoteNamedIn -Index $Index -Text $name
+            if ($match) { Write-Verbose "Filed into '$($match.Name)' because the suggested name '$name' contains it." }
+        }
+        # Tags are looser labels than a name (a small model once tagged a registry tip "powershell"), so
+        # a tag only counts when the snippet also shares vocabulary with that note.
+        if (-not $match) {
+            foreach ($tag in @($answer['tags'])) {
+                $candidate = Find-TidyNotesNoteNamedIn -Index $Index -Text ([string]$tag)
+                if ($candidate -and ((Test-TidyNotesNoteMentioned -Note $candidate -Text $snippet) -or
+                                     (Test-TidyNotesNoteVocabularyOverlap -Note $candidate -Text $snippet))) {
+                    $match = $candidate
+                    Write-Verbose "Filed into '$($match.Name)' because the model tagged it '$tag' and the snippet fits its description."
+                    break
+                }
+            }
+        }
         if (-not $match) {
             return [pscustomobject]@{
                 Name        = $name
