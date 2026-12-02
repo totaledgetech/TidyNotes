@@ -11,7 +11,7 @@
     <mxCell id="lC" value="3 · Find" style="swimlane;horizontal=0;startSize=34;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;swimlaneFillColor=#fffaf2;fontStyle=1;fontSize=13;rounded=0;" vertex="1" parent="1">
       <mxGeometry x="40" y="500" width="960" height="120" as="geometry"/>
     </mxCell>
-    <mxCell id="a1" value="Copy text&lt;br&gt;from anywhere" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1">
+    <mxCell id="a1" value="Copy text&lt;br&gt;from anywhere&lt;br&gt;(Win+Shift+T for images)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1">
       <mxGeometry x="90" y="68" width="140" height="68" as="geometry"/>
     </mxCell>
     <mxCell id="a2" value="Local model distills it&lt;br&gt;keeps facts and code,&lt;br&gt;drops the noise" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;" vertex="1" parent="1">
@@ -47,8 +47,8 @@
     <mxCell id="c1" value="notes  ·  notes git  ·  notes ollama pull  ·  editnote&lt;br&gt;list, show, search and edit, with tab completion" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d79b00;fontSize=12;" vertex="1" parent="1">
       <mxGeometry x="620" y="534" width="360" height="66" as="geometry"/>
     </mxCell>
-    <mxCell id="t3" value="From any terminal. Searches are literal and case-insensitive, so apostrophes and symbols are safe." style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=12;fontColor=#666666;fontStyle=2;" vertex="1" parent="1">
-      <mxGeometry x="90" y="545" width="480" height="44" as="geometry"/>
+    <mxCell id="t3" value="From any terminal. Word search is literal and safe with any symbols; -s finds things by what they mean." style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=12;fontColor=#666666;fontStyle=2;" vertex="1" parent="1">
+      <mxGeometry x="368" y="541" width="226" height="52" as="geometry"/>
     </mxCell>
     <mxCell id="leg" value="Purple steps run on your local model (Ollama). Nothing leaves your machine." style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=12;fontColor=#9673a6;fontStyle=1;" vertex="1" parent="1">
       <mxGeometry x="40" y="632" width="960" height="30" as="geometry"/>
@@ -95,6 +95,17 @@
     </mxCell>
     <mxCell id="e11" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#555555;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.903;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="b6" target="c1">
       <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="c2" value="notes -s how do I undo a commit&lt;br&gt;search by meaning&lt;br&gt;(local embedding model)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;" vertex="1" parent="1">
+      <mxGeometry x="90" y="534" width="260" height="66" as="geometry"/>
+    </mxCell>
+    <mxCell id="e12" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#555555;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="b6" target="c2">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="945" y="486"/>
+          <mxPoint x="220" y="486"/>
+        </Array>
+      </mxGeometry>
     </mxCell>
   </root>
 </mxGraphModel>

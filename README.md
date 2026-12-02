@@ -8,11 +8,11 @@ A small personal knowledge engine for Windows. Copy text from anywhere (a long R
 - **Plain markdown.** Your notes are ordinary `.md` files you can read, edit and back up however you like.
 - **Search by meaning.** Ask in your own words (`notes -s how do I undo a commit`) and find the right section even when it shares no words with your question.
 - **Never loses text.** If the model or Ollama fails, your original text is kept and retried later.
-- **PowerShell 7 only.** No WSL, no Python, no compiled binaries.
+- **PowerShell 7, plus AutoHotkey for the hotkeys.** No WSL, no Python, nothing for you to build.
 
 ## Install
 
-You need Windows 10/11 and [winget](https://learn.microsoft.com/windows/package-manager/winget/) (included with current Windows).
+You need Windows 10/11, [winget](https://learn.microsoft.com/windows/package-manager/winget/) (included with current Windows) and Git to download the code (`winget install Git.Git`). While the repository is private, sign in to GitHub first with an account that has access (`gh auth login`). The installer runs from the built-in Windows PowerShell and installs PowerShell 7 itself if it is missing.
 
 ```powershell
 git clone https://github.com/totaledgetech/TidyNotes.git
@@ -45,6 +45,27 @@ Choose models with `-CaptureModel`, `-TidyModel` and `-EmbeddingModel`. Other sw
 Uninstalling leaves your notes, settings, Ollama and its models alone.
 
 ## Using it
+
+### Start by copying something
+
+Everything begins with the clipboard. Put the text you want to keep on it, then press **Win + ;**. For example:
+
+| You are looking at... | How to get it onto the clipboard |
+|---|---|
+| A long Reddit thread, forum answer or blog post | Select the useful part (or **Ctrl + A** for the whole page) and press **Ctrl + C**. Usernames, ads and chatter get stripped out. |
+| A documentation page or a chat with an AI assistant | Select the steps or the answer and **Ctrl + C**. |
+| A command and its output in a terminal | Select it in Windows Terminal and **Ctrl + C**. |
+| Code or a config file in your editor | Select it and **Ctrl + C**. The model is told to copy code exactly (fenced code blocks are checked, and if one was altered your original text is kept), but glance over anything critical. |
+| Text you **cannot** select: an image, a screenshot, a video frame, a slide, an error dialog, a scanned PDF | Press **Win + Shift + T** and drag a box around it (see below). |
+
+#### Grabbing text from images with Win + Shift + T
+
+Windows 11 has a built-in **text extractor**, part of the Snipping Tool. Press **Win + Shift + T**, drag a rectangle around any text on screen, and the recognized text is copied to your clipboard. Then press **Win + ;** as usual. It is very handy for a command shown in a YouTube video, a settings screen in a screenshot, or an error message in a window that will not let you select its text.
+
+- Glance over what it read before relying on it, especially commands and paths: text recognition can confuse similar characters (`0` and `O`, `l` and `1`).
+- If **Win + Shift + T** does nothing, update the Snipping Tool from the Microsoft Store. Another route is **Win + Shift + S**, take a snip, and use *Text actions* in the Snipping Tool window. [PowerToys](https://learn.microsoft.com/windows/powertoys/) has its own *Text Extractor* too.
+
+TidyNotes captures **text** only. If the clipboard holds just a picture (for example after a plain screenshot), you will get a "Nothing to capture" notice, so extract the text first.
 
 ### Hotkeys
 
@@ -84,11 +105,13 @@ Tab completion works for note names. Searches are literal and case-insensitive, 
 Word search only finds the words you type. **Semantic search** finds notes by what they are about, so you can ask a question in your own words:
 
 ```powershell
-ollama pull nomic-embed-text                       # once: a small (274 MB) embedding model
-notes -s how do I take back my last commit         # finds your "git reset" section even if it never says "take back"  (-s is short for -Semantic)
+notes -s how do I take back my last commit     # finds your "git reset" section even if it never says "take back"
+notes -s turn off every linux environment -Top 10
 ```
 
-Each result shows a score (higher is closer in meaning), the note and section it came from, and the line it starts on. Only the best section of each note is shown, and `-Top 10` shows more notes.
+`-s` is short for `-Semantic`. It needs the small `nomic-embed-text` embedding model (about 274 MB), which the installer pulls for you. If you skipped that step (`-SkipModels`) or set things up by hand, run `ollama pull nomic-embed-text` once.
+
+Each result shows a score (higher is closer in meaning), the note and section it came from, and the line it starts on. Only the best section of each note is shown; `-Top` sets how many notes (6 by default).
 
 - Every section of every note is turned into a vector by the embedding model and kept in an index next to your settings file, **never in your notes folder**, so it is never committed.
 - The index keeps itself current: before a search it re-embeds only the notes that changed (a quick check), and once you have used semantic search, every tidy refreshes it at the end, so the next search has nothing to wait for. Notes you copy into the folder by hand are picked up by the next search. There is nothing to rebuild; `Update-TidyNotesIndex -Force` does it anyway if you ever want to.
@@ -117,7 +140,7 @@ Run `ollama pull gemma3:4b` from Windows PowerShell, then `ollama list` to verif
 ...
 ```
 
-One title per note, written once when the note is created. New captures are appended as `##` sections and **never rewrite or retitle** what is already there. The tags in the frontmatter are hidden by glow and by most markdown viewers. Hand-written notes without a title or tags are left exactly as they are.
+One title per note, written once when the note is created. New captures are appended as `##` sections and **never rewrite or retitle** what is already there. The tags in the frontmatter are hidden when you view a note with glow (GitHub shows them as a small table). Hand-written notes never get a title or tags added to them; tidy only appends new sections.
 
 ## How filing decides
 
@@ -215,9 +238,8 @@ Keep a notes repository **private**: notes can contain things you would not want
 | No toasts | `Install-Module BurntToast -Scope CurrentUser`, or run the installer. |
 | A note went to the wrong place | Move the section by hand with `editnote`. Tidy only appends, so nothing else is affected. |
 | An entry keeps failing in tidy | It stays in `inbox.md` (look for the `<!-- tn:begin ... -->` marker). The failure reason is in the tidy toast, and `Invoke-TidyNotesTidy -Verbose` shows the model's decisions. |
-| `Invoke-TidyNotesTidy -WhatIf` | Previews every action without changing anything. |
 
-Before tidy changes the inbox it saves a copy to `<notes>\.backup\inbox-<time>.md` (the last 10 are kept).
+To see what a tidy would do without changing anything, run `Invoke-TidyNotesTidy -WhatIf`. Before tidy changes the inbox it saves a copy to `<notes>\.backup\inbox-<time>.md` (the last 10 are kept).
 
 ## Repository layout
 
@@ -227,14 +249,15 @@ hotkeys\              TidyNotes.ahk and the two scripts it runs
 src\TidyNotes\        the PowerShell module
   Public\             commands: notes, editnote, Invoke-TidyNotesCapture, Invoke-TidyNotesTidy, ...
   Private\            internals: Ollama client, inbox, filing, embeddings and search, toasts, installer helpers
-assets\               toast icon
+assets\               toast icon and the README diagram (editable in draw.io)
 tests\                Pester tests
+.github\workflows\    runs the tests on GitHub
 ```
 
 ### Development
 
 ```powershell
-Install-Module Pester -MinimumVersion 5.5 -Scope CurrentUser
+Install-Module Pester -MinimumVersion 5.5 -Force -SkipPublisherCheck -Scope CurrentUser   # Windows ships an old Pester
 Invoke-Pester .\tests -Output Detailed
 ```
 
