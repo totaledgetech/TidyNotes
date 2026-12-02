@@ -64,6 +64,8 @@ Capturing and filing are different jobs, so they are separate on purpose:
 
 Each stage has its own model setting (`CaptureModel` and `TidyModel`), and `Test-TidyNotesModel` (see [Models](#models)) measures which model suits which job on your hardware.
 
+> **Memory note.** Using two different models works smoothly when **both fit in your GPU memory at the same time**. Ollama keeps them loaded together, so capturing stays fast even while a tidy is running (on a 32 GB GPU, capture with a 3 GB model took under a second while a 17 GB model was tidying). If the two models together are bigger than your GPU memory, Ollama has to unload one to load the other: nothing is lost, but a capture can stall for several seconds while a tidy is running. On a small GPU or a laptop, either choose two small models whose combined size fits, or use the **same model for both**, which keeps just one loaded. `ollama ps` shows what is loaded and how much memory it uses.
+
 ### Finding your notes
 
 ```powershell
