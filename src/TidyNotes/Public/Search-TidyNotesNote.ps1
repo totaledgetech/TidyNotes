@@ -10,6 +10,11 @@ function Search-TidyNotesNote {
           Line  a line inside the note matches (LineNumber and Text are set)
           More  a note had more matching lines than -MaxPerNote (Text says how many)
         The frontmatter block at the top of a note is not searched; tags are reported as Tag results.
+
+        With -Semantic the search is by meaning instead of by words: the question is compared with every
+        section of every note using the embedding model, and the best section of each note is returned
+        (Kind Semantic: Note, Heading, Score from 0 to 1, Text, LineNumber). The index is brought up to
+        date first, which only re-embeds notes that changed.
     .EXAMPLE
         Search-TidyNotesNote "it's working"
     #>
@@ -18,8 +23,14 @@ function Search-TidyNotesNote {
         [Parameter(Mandatory, Position = 0)][string]$Text,
         [switch]$Regex,
         # 0 means no limit.
-        [int]$MaxPerNote = 0
+        [int]$MaxPerNote = 0,
+        # Search by meaning rather than by words. -s for short.
+        [Alias('s')][switch]$Semantic,
+        # With -Semantic: how many notes to return.
+        [int]$Top = 6
     )
+
+    if ($Semantic) { return Search-TidyNotesSemantic -Query $Text -Top $Top }
 
     $source = if ($Regex) { $Text } else { [regex]::Escape($Text) }
     try   { $rx = [regex]::new($source, [System.Text.RegularExpressions.RegexOptions]::IgnoreCase) }

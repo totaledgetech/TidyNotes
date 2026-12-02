@@ -8,6 +8,7 @@ function notes {
         notes some words      search every note for that phrase (case-insensitive, literal)
         notes -Tag ai         list notes with a tag
         notes 'a.*b' -Regex   search with a regular expression
+        notes -s how do I undo a commit          search by meaning, not by words (-s is short for -Semantic)
     .EXAMPLE
         notes ollama pull
     #>
@@ -16,10 +17,21 @@ function notes {
         [Parameter(Position = 0)][string]$Name,
         [Parameter(ValueFromRemainingArguments)][string[]]$Rest,
         [string]$Tag,
-        [switch]$Regex
+        [switch]$Regex,
+        # Search by meaning (needs the embedding model: ollama pull nomic-embed-text). -s for short.
+        [Alias('s')][switch]$Semantic,
+        [int]$Top = 6
     )
 
     $term = (@($Name) + @($Rest) | Where-Object { $_ }) -join ' '
+
+    if ($Semantic) {
+        if (-not $term) { Write-Host 'Say what you are looking for, for example: notes -Semantic how do I undo a commit' -ForegroundColor DarkGray; return }
+        $hits = @(Search-TidyNotesNote -Text $term -Semantic -Top $Top)
+        if ($hits.Count -eq 0) { Write-Host 'There are no notes to search yet.' -ForegroundColor DarkGray; return }
+        Format-TidyNotesSemanticResult -Results $hits | Write-Host
+        return
+    }
 
     if ($Tag) {
         $found = @(Get-TidyNotesNote -Tag $Tag)

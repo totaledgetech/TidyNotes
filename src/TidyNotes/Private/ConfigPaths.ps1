@@ -25,6 +25,9 @@ function Get-TidyNotesDefaults {
         # Measure the effect with Test-TidyNotesModel -Thinking Auto, Off.
         CaptureThinking = 'off'
         TidyThinking    = 'off'
+        # The model that turns notes and questions into vectors for search by meaning (notes -Semantic).
+        # nomic-embed-text is small (274 MB). Install it with: ollama pull nomic-embed-text
+        EmbeddingModel  = 'nomic-embed-text'
         # Program used by editnote. Falls back to $env:EDITOR, then notepad, if it is not installed.
         Editor       = 'nvim'
     }
