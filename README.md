@@ -4,9 +4,9 @@ A small personal knowledge engine for Windows. Copy text from anywhere (a long R
 
 ![How TidyNotes works: Win+; distills the clipboard into the inbox, Win+Z files it into your notes, and notes finds it again](assets/tidynotes-flow.drawio.png)
 
-
-- **Local and private.** Runs on [Ollama](https://ollama.com). Defaults to a 4B model (`gemma3:4b`) that works on a laptop; use a bigger one for better filing.
+- **Local and private.** Runs on [Ollama](https://ollama.com). Defaults to a 4B model (`gemma3:4b`) that works on a laptop; a bigger model is optional.
 - **Plain markdown.** Your notes are ordinary `.md` files you can read, edit and back up however you like.
+- **Search by meaning.** Ask in your own words (`notes -s how do I undo a commit`) and find the right section even when it shares no words with your question.
 - **Never loses text.** If the model or Ollama fails, your original text is kept and retried later.
 - **PowerShell 7 only.** No WSL, no Python, no compiled binaries.
 
@@ -26,7 +26,7 @@ The installer asks where your notes should live, then:
 
 1. installs what is missing: **Ollama**, **AutoHotkey v2**, **glow** (and the **BurntToast** module for notifications); `-InstallNeovim` adds Neovim
 2. creates your notes folder and saves the location
-3. starts Ollama and pulls the model
+3. starts Ollama and pulls the models: the chat model, and the small `nomic-embed-text` model (about 274 MB) that powers search by meaning
 4. adds one block to your PowerShell profile (`notes`, `editnote`, tab completion)
 5. starts the hotkeys now and at every logon
 
@@ -40,7 +40,7 @@ It is safe to run again, and nothing is changed that is already right.
 .\install.ps1 -Uninstall               # remove the profile block and logon shortcut
 ```
 
-Other switches: `-SkipDependencies`, `-SkipModels`, `-SkipHotkeys`, `-SkipProfile`. Keep the repository where it is after installing, because the profile and hotkeys point at it. If you move it, run the installer again.
+Choose models with `-CaptureModel`, `-TidyModel` and `-EmbeddingModel`. Other switches: `-SkipDependencies`, `-SkipModels`, `-SkipHotkeys`, `-SkipProfile`. Keep the repository where it is after installing, because the profile and hotkeys point at it. If you move it, run the installer again.
 
 Uninstalling leaves your notes, settings, Ollama and its models alone.
 
@@ -60,9 +60,9 @@ A silent "Capturing…" / "Tidying…" toast appears at once and is replaced by 
 Capturing and filing are different jobs, so they are separate on purpose:
 
 - **Win + ;** is for the moment you find something worth keeping. It has to be instant and never interrupt what you are doing, so it uses a **small, fast-loading model** just to boil the text down and drop it in `inbox.md`. Press it as often as you like: every press adds another entry and nothing caps the number waiting (in testing, 20 presses at the same instant all landed intact). It is also safe to keep capturing while a tidy is running: those entries simply wait for the next one.
-- **Win + Z** is for when you have a minute to spare. A **larger, more capable model** reads everything waiting in the inbox and decides where each piece belongs: an existing note, or a new one. It is slower, but it only runs when you ask, so it never gets in your way. Filing is where small models make the most mistakes, so this is where the extra capability is worth the wait.
+- **Win + Z** is for when you have a minute to spare. A model reads everything waiting in the inbox and decides where each piece belongs: an existing note, or a new one. It only runs when you ask, so it never gets in your way, and because nobody is waiting on it, it is the place to use a **bigger model** if you have one. You do not need one: in testing, several 4B models filed 96 to 100% of the samples correctly (see [Models](#models)).
 
-Each stage has its own model setting (`CaptureModel` and `TidyModel`), and `Test-TidyNotesModel` (see [Models](#models)) measures which model suits which job on your hardware.
+Each stage has its own model setting (`CaptureModel` and `TidyModel`), and `Test-TidyNotesModel` (see [Models](#models)) measures which model suits which job on your hardware. Using the same model for both is perfectly fine.
 
 > **Memory note.** Using two different models works smoothly when **both fit in your GPU memory at the same time**. Ollama keeps them loaded together, so capturing stays fast even while a tidy is running (on a 32 GB GPU, capture with a 3 GB model took under a second while a 17 GB model was tidying). If the two models together are bigger than your GPU memory, Ollama has to unload one to load the other: nothing is lost, but a capture can stall for several seconds while a tidy is running. On a small GPU or a laptop, either choose two small models whose combined size fits, or use the **same model for both**, which keeps just one loaded. `ollama ps` shows what is loaded and how much memory it uses.
 
@@ -133,12 +133,19 @@ If filing looks wrong, `notes` and `editnote` are your tools. Fixing it by hand 
 
 ## Models
 
-The model is a setting, with a separate choice for each stage (`CaptureModel` and `TidyModel`).
+The model is a setting, with a separate choice for each stage (`CaptureModel` and `TidyModel`). **A small model is enough.** The default `gemma3:4b` does both jobs well, and a bigger one is an optional extra.
 
-| Hardware | Suggestion |
-|---|---|
-| Laptop, CPU or small GPU | `gemma3:4b` (default). Works, a little slower on CPU. |
-| Large GPU (16 GB and up) | A bigger model for **tidy**, for example `qwen3.8:27b`. It files noticeably better; keep the small one for capture so the hotkey stays quick. |
+Measured with `Test-TidyNotesModel` on one machine (an RTX 5090, thinking off, a single run, 5 capture samples and 24 filing samples, so differences of a few points are noise):
+
+| Model | Size | Capture | Tidy | Speed per call |
+|---|---|---|---|---|
+| `gemma3:4b` (default) | 3.1 GB | 97% | 96% | 0.4 s |
+| `qwen3.5:4b` | 3.1 GB | 82% | 100% | 0.4 to 0.5 s |
+| `gemma4:e4b` | 6.1 GB | 97% | 100% | 0.3 s |
+| `gemma4:12b-it-q4_K_M` | 7.5 GB | 100% | 96% | 0.4 to 0.6 s |
+| `qwen3.8:27b` | 16.5 GB | 100% | 100% | 0.7 to 0.9 s |
+
+Speeds will differ on your hardware (a laptop CPU is slower), so measure your own with the command below. On a large GPU, a bigger model for **tidy** is the safest choice, because tidy runs on demand and speed hardly matters there:
 
 ```powershell
 ollama pull qwen3.8:27b
@@ -174,9 +181,9 @@ Stored in `%APPDATA%\TidyNotes\config.json`; change them with `Set-TidyNotesConf
 | `TidyModel` | `gemma3:4b` | Model for choosing where things go |
 | `OllamaUrl` | `http://localhost:11434` | Where Ollama listens |
 | `NumCtx` | `8192` | Context window in tokens. Raise it for very long captures. |
-| `CaptureThinking` | `auto` | `off` switches thinking off for capture on models that think, which is usually much faster |
-| `TidyThinking` | `auto` | The same for tidy. Measure the effect first: thinking may help filing accuracy. |
-| `EmbeddingModel` | `nomic-embed-text` | Model for search by meaning (`notes -Semantic`) |
+| `CaptureThinking` | `off` | `off` switches thinking off for models that think: much faster, and safe, because a small thinking model can overthink until it runs out of room and return nothing. `auto` lets the model think. |
+| `TidyThinking` | `off` | The same for tidy. Thinking can help a little on large models, so measure with `Test-TidyNotesModel -Thinking Auto, Off` before turning it on. |
+| `EmbeddingModel` | `nomic-embed-text` | Model for search by meaning (`notes -s`, short for `-Semantic`) |
 | `Editor` | `nvim` | Used by `editnote` (falls back to `$env:EDITOR`, then notepad) |
 
 ## Your notes and git
@@ -200,6 +207,9 @@ Keep a notes repository **private**: notes can contain things you would not want
 |---|---|
 | Toast says "Ollama isn't running" | Start the Ollama app. Your text was saved as raw and is distilled at the next tidy. |
 | "Model not installed" | Run the `ollama pull ...` command shown in the toast. |
+| `notes -s` says the model is not installed | Run `ollama pull nomic-embed-text` (the installer normally does this). |
+| `notes -s` results look out of date | Run `Update-TidyNotesIndex -Force` to rebuild the search index. |
+| Toast says "The model gave no usable answer" | A thinking model ran out of room reasoning. Thinking is off by default; if you turned it on, set it back with `Set-TidyNotesConfig -Name TidyThinking -Value off` (or `CaptureThinking`). |
 | Nothing happens on the hotkey | Check that the AutoHotkey icon is in the tray. Run `.\install.ps1` to start it and recreate the logon shortcut. |
 | No toasts | `Install-Module BurntToast -Scope CurrentUser`, or run the installer. |
 | A note went to the wrong place | Move the section by hand with `editnote`. Tidy only appends, so nothing else is affected. |
@@ -215,7 +225,7 @@ install.ps1           installer (works from Windows PowerShell 5.1 or 7)
 hotkeys\              TidyNotes.ahk and the two scripts it runs
 src\TidyNotes\        the PowerShell module
   Public\             commands: notes, editnote, Invoke-TidyNotesCapture, Invoke-TidyNotesTidy, ...
-  Private\            internals: Ollama client, inbox, filing, toasts, installer helpers
+  Private\            internals: Ollama client, inbox, filing, embeddings and search, toasts, installer helpers
 assets\               toast icon
 tests\                Pester tests
 ```
@@ -227,13 +237,14 @@ Install-Module Pester -MinimumVersion 5.5 -Scope CurrentUser
 Invoke-Pester .\tests -Output Detailed
 ```
 
-The tests need no Ollama: it is mocked. Tests marked "live" run against a real local Ollama with `gemma3:4b` when one is available, and skip themselves otherwise. GitHub Actions runs the suite on every push and pull request.
+The tests need no Ollama: it is mocked. Tests marked "live" run against a real local Ollama with `gemma3:4b` (and `nomic-embed-text` for search by meaning) when available, and skip themselves otherwise. GitHub Actions runs the suite on every push and pull request.
 
 Useful for debugging:
 
 ```powershell
 Import-Module .\src\TidyNotes\TidyNotes.psd1
 Test-TidyNotesOllama                   # is Ollama up, are the models installed?
+Update-TidyNotesIndex -Force           # rebuild the search-by-meaning index
 Invoke-TidyNotesCapture -Text 'some text'
 Invoke-TidyNotesTidy -WhatIf -Verbose  # preview filing, and see the model's decisions
 ```
