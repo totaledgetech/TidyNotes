@@ -1,4 +1,5 @@
 #Requires AutoHotkey v2.0
+#SingleInstance Force
 
 ; TidyNotes hotkeys. The scripts sit next to this file, so the repo can live anywhere.
 

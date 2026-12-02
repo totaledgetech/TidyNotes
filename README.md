@@ -1,0 +1,197 @@
+# TidyNotes
+
+A small personal knowledge engine for Windows. Copy text from anywhere (a long Reddit thread, a docs page, a terminal), press a hotkey, and a **local** language model boils it down to the durable parts. A second hotkey files those into your notes. Nothing leaves your machine.
+
+```
+ copy text ──► Win+;  ──► distilled into your inbox
+                             │
+                             ▼
+              Win+Z  ──► filed into the right note (or a new one)
+                             │
+                             ▼
+              notes ollama pull     search them from any terminal
+```
+
+- **Local and private.** Runs on [Ollama](https://ollama.com). Defaults to a 4B model (`gemma3:4b`) that works on a laptop; use a bigger one for better filing.
+- **Plain markdown.** Your notes are ordinary `.md` files you can read, edit and back up however you like.
+- **Never loses text.** If the model or Ollama fails, your original text is kept and retried later.
+- **PowerShell 7 only.** No WSL, no Python, no compiled binaries.
+
+## Install
+
+You need Windows 10/11 and [winget](https://learn.microsoft.com/windows/package-manager/winget/) (included with current Windows).
+
+```powershell
+git clone https://github.com/<you>/TidyNotes.git
+cd TidyNotes
+.\install.ps1
+```
+
+If PowerShell blocks the script: `powershell -ExecutionPolicy Bypass -File .\install.ps1`
+
+The installer asks where your notes should live, then:
+
+1. installs what is missing: **Ollama**, **AutoHotkey v2**, **glow** (and the **BurntToast** module for notifications); `-InstallNeovim` adds Neovim
+2. creates your notes folder and saves the location
+3. starts Ollama and pulls the model
+4. adds one block to your PowerShell profile (`notes`, `editnote`, tab completion)
+5. starts the hotkeys now and at every logon
+
+It is safe to run again, and nothing is changed that is already right.
+
+```powershell
+.\install.ps1 -WhatIf                  # preview, change nothing
+.\install.ps1 -Yes                     # accept all defaults, no questions
+.\install.ps1 -NotesDir D:\Notes       # choose the notes folder up front
+.\install.ps1 -TidyModel qwen3.8:27b   # choose models (see "Models" below)
+.\install.ps1 -Uninstall               # remove the profile block and logon shortcut
+```
+
+Other switches: `-SkipDependencies`, `-SkipModels`, `-SkipHotkeys`, `-SkipProfile`. Keep the repository where it is after installing, because the profile and hotkeys point at it. If you move it, run the installer again.
+
+Uninstalling leaves your notes, settings, Ollama and its models alone.
+
+## Using it
+
+### Hotkeys
+
+| Keys | What happens |
+|---|---|
+| **Win + ;** | Distills the clipboard and adds it to your inbox. The toast shows the heading it chose. |
+| **Win + Z** | Files every inbox entry into a note. The toast shows what is new and what was updated. |
+
+A silent "Capturing…" / "Tidying…" toast appears at once and is replaced by the result. Problems get their own toast: Ollama not running, a model not installed, or entries that failed and stayed in the inbox.
+
+### Finding your notes
+
+```powershell
+notes                    # list notes, newest first, with tags
+notes git                # show a note (case-insensitive; an unambiguous prefix works)
+notes ollama pull        # search every note for a phrase, with highlighting
+notes -Tag ai            # notes with a tag
+notes 'a.*b' -Regex      # regular-expression search
+editnote git             # open a note in your editor
+```
+
+Tab completion works for note names. Searches are literal and case-insensitive, so apostrophes and symbols are safe.
+
+### What a note looks like
+
+```markdown
+---
+tags: [ai, ollama]
+---
+# Ollama
+
+> Running local language models with Ollama.
+
+---
+
+## Pulling a model
+
+Run `ollama pull gemma3:4b` from Windows PowerShell, then `ollama list` to verify.
+
+---
+
+## Fixing "model not found"
+...
+```
+
+One title per note, written once when the note is created. New captures are appended as `##` sections and **never rewrite or retitle** what is already there. The tags in the frontmatter are hidden by glow and by most markdown viewers. Hand-written notes without a title or tags are left exactly as they are.
+
+## How filing decides
+
+For each inbox entry the model proposes a note from your existing ones, and plain checks confirm it, because small models are not always reliable:
+
+- the model's choice is accepted if the note is actually **mentioned** in the snippet (its name or a tag), or if the model rates the fit as clear **and** the snippet shares vocabulary with the note's description;
+- anything else becomes a **new note** rather than polluting an existing one;
+- note names are sanitized, matched case-insensitively against what exists, and filing the same content twice is detected and skipped;
+- tags do not spread onto existing notes unless they are already in use.
+
+If filing looks wrong, `notes` and `editnote` are your tools. Fixing it by hand is a normal part of using it.
+
+## Models
+
+The model is a setting, with a separate choice for each stage (`CaptureModel` and `TidyModel`).
+
+| Hardware | Suggestion |
+|---|---|
+| Laptop, CPU or small GPU | `gemma3:4b` (default). Works, a little slower on CPU. |
+| Large GPU (16 GB and up) | A bigger model for **tidy**, for example `qwen3.8:27b`. It files noticeably better; keep the small one for capture so the hotkey stays quick. |
+
+```powershell
+ollama pull qwen3.8:27b
+Set-TidyNotesConfig -Name TidyModel -Value qwen3.8:27b
+```
+
+## Settings
+
+Stored in `%APPDATA%\TidyNotes\config.json`; change them with `Set-TidyNotesConfig -Name <setting> -Value <value>` (Tab completes the names). `Get-TidyNotesConfig` shows what is in effect.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `NotesDir` | `Documents\Notes` | Where your notes and the inbox live. `TIDYNOTES_DIR` overrides it. |
+| `CaptureModel` | `gemma3:4b` | Model for distilling a capture |
+| `TidyModel` | `gemma3:4b` | Model for choosing where things go |
+| `OllamaUrl` | `http://localhost:11434` | Where Ollama listens |
+| `NumCtx` | `8192` | Context window in tokens. Raise it for very long captures. |
+| `Editor` | `nvim` | Used by `editnote` (falls back to `$env:EDITOR`, then notepad) |
+
+## Your notes and git
+
+Your notes are just a folder, so you can put them under git for history and an off-machine backup. The installer adds a `.gitignore` (so raw clipboard captures in `inbox.md` and the `.backup\` folder are never committed) and a `.gitattributes` to the notes folder if they do not exist. **TidyNotes never runs git for you.** Review what changed and commit and push deliberately:
+
+```powershell
+cd <your notes folder>
+git init
+git status
+git diff
+git add <files>
+git commit -m "..."
+```
+
+Keep a notes repository **private**: notes can contain things you would not want public.
+
+## Troubleshooting
+
+| Symptom | What to do |
+|---|---|
+| Toast says "Ollama isn't running" | Start the Ollama app. Your text was saved as raw and is distilled at the next tidy. |
+| "Model not installed" | Run the `ollama pull ...` command shown in the toast. |
+| Nothing happens on the hotkey | Check that the AutoHotkey icon is in the tray. Run `.\install.ps1` to start it and recreate the logon shortcut. |
+| No toasts | `Install-Module BurntToast -Scope CurrentUser`, or run the installer. |
+| A note went to the wrong place | Move the section by hand with `editnote`. Tidy only appends, so nothing else is affected. |
+| An entry keeps failing in tidy | It stays in `inbox.md` (look for the `<!-- tn:begin ... -->` marker). The failure reason is in the tidy toast, and `Invoke-TidyNotesTidy -Verbose` shows the model's decisions. |
+| `Invoke-TidyNotesTidy -WhatIf` | Previews every action without changing anything. |
+
+Before tidy changes the inbox it saves a copy to `<notes>\.backup\inbox-<time>.md` (the last 10 are kept).
+
+## Repository layout
+
+```
+install.ps1           installer (works from Windows PowerShell 5.1 or 7)
+hotkeys\              TidyNotes.ahk and the two scripts it runs
+src\TidyNotes\        the PowerShell module
+  Public\             commands: notes, editnote, Invoke-TidyNotesCapture, Invoke-TidyNotesTidy, ...
+  Private\            internals: Ollama client, inbox, filing, toasts, installer helpers
+assets\               toast icon
+tests\                Pester tests
+```
+
+### Development
+
+```powershell
+Install-Module Pester -MinimumVersion 5.5 -Scope CurrentUser
+Invoke-Pester .\tests -Output Detailed
+```
+
+The tests need no Ollama: it is mocked. Tests marked "live" run against a real local Ollama with `gemma3:4b` when one is available, and skip themselves otherwise. GitHub Actions runs the suite on every push and pull request.
+
+Useful for debugging:
+
+```powershell
+Import-Module .\src\TidyNotes\TidyNotes.psd1
+Test-TidyNotesOllama                   # is Ollama up, are the models installed?
+Invoke-TidyNotesCapture -Text 'some text'
+Invoke-TidyNotesTidy -WhatIf -Verbose  # preview filing, and see the model's decisions
+```
