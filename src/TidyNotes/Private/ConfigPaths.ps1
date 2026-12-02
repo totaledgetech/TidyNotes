@@ -19,6 +19,10 @@ function Get-TidyNotesDefaults {
         # Context window in tokens. Ollama's own default is small and silently truncates long
         # input, so we set it explicitly. Raise it for long captures if your hardware allows.
         NumCtx       = '8192'
+        # Thinking models (for example qwen3 and gemma4) reason before they answer, which is slower.
+        # auto = the model's own default, off = switch thinking off. Measure the effect with Test-TidyNotesModel -Thinking Auto, Off.
+        CaptureThinking = 'auto'
+        TidyThinking    = 'auto'
         # Program used by editnote. Falls back to $env:EDITOR, then notepad, if it is not installed.
         Editor       = 'nvim'
     }

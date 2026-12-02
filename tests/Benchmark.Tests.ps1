@@ -107,8 +107,8 @@ Describe 'Scoring' {
 Describe 'Recommendation' {
 
     BeforeAll {
-        function New-Result { param($Model, $Stage, $Score, $Avg, $Status = 'Ok')
-            [pscustomobject]@{ Model = $Model; Stage = $Stage; Score = $Score; AvgSeconds = $Avg; Status = $Status } }
+        function New-Result { param($Model, $Stage, $Score, $Avg, $Status = 'Ok', $Runs = 1, $Thinking = 'auto', $Samples = 24)
+            [pscustomobject]@{ Model = $Model; Stage = $Stage; Score = $Score; AvgSeconds = $Avg; Status = $Status; Runs = $Runs; Thinking = $Thinking; Samples = $Samples } }
         function Get-Pick { param($Results) InModuleScope TidyNotes -Parameters @{ r = $Results } { Get-TidyNotesModelRecommendation -Results $r } }
     }
 
@@ -119,10 +119,17 @@ Describe 'Recommendation' {
         $pick.MetBar | Should -BeTrue
     }
 
-    It 'uses a lower bar for tidy than for capture' {
-        $pick = Get-Pick @((New-Result 'm' Tidy 0.85 3.0), (New-Result 'm' Capture 0.85 3.0))
-        ($pick | Where-Object Stage -eq 'Tidy').MetBar    | Should -BeTrue
-        ($pick | Where-Object Stage -eq 'Capture').MetBar | Should -BeFalse
+    It 'uses a stricter bar for tidy (95%) than for capture (90%)' {
+        $pick = Get-Pick @((New-Result 'm' Tidy 0.93 3.0), (New-Result 'm' Capture 0.93 3.0))
+        ($pick | Where-Object Stage -eq 'Tidy').MetBar    | Should -BeFalse
+        ($pick | Where-Object Stage -eq 'Capture').MetBar | Should -BeTrue
+    }
+
+    It 'prefers an accurate-enough slower model over a fast one below the tidy bar' {
+        $pick = Get-Pick @((New-Result 'fast-small' Tidy 0.88 0.4), (New-Result 'big' Tidy 0.96 0.8 -Thinking 'off'))
+        $pick.Model    | Should -Be 'big'
+        $pick.Thinking | Should -Be 'off'
+        $pick.MetBar   | Should -BeTrue
     }
 
     It 'falls back to the most accurate model, and says the bar was missed, when none reaches it' {
@@ -197,10 +204,13 @@ Describe 'Test-TidyNotesModel' {
     }
 
     It 'counts a model that never reuses an existing note as making duplicates' {
+        $cases = InModuleScope TidyNotes { Get-TidyNotesBenchmarkTidyCase }
+        $new      = @($cases | Where-Object Expect -eq 'NEW').Count          # the only ones it gets right
+        $existing = @($cases | Where-Object Expect -ne 'NEW').Count
         $r = Test-TidyNotesModel -Model dup:1b -Stage Tidy -PassThru
-        $r.Score  | Should -Be 0.3          # only the 3 snippets that really are new are right
-        $r.Passed | Should -Be 3
-        ($r.Failures | Where-Object { $_ -match 'Duplicate' }).Count | Should -Be 7
+        $r.Passed | Should -Be $new
+        $r.Score  | Should -Be ([math]::Round($new / $cases.Count, 3))
+        ($r.Failures | Where-Object { $_ -match 'Duplicate' }).Count | Should -Be $existing
     }
 
     It 'reports a model that is not installed, with the pull command, without running anything' {
@@ -256,7 +266,7 @@ Describe 'Test-TidyNotesModel' {
     It 'compares several models and prints a recommendation' {
         $out = Test-TidyNotesModel -Model good:1b, dup:1b 6>&1 | Out-String
         $out | Should -Match 'good:1b'
-        $out | Should -Match 'Recommended'
+        $out | Should -Match 'Recommended'      # the full sample set is big enough to recommend from
         $out | Should -Match 'Set-TidyNotesConfig'
     }
 

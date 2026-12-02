@@ -63,6 +63,34 @@ Describe 'Ollama client' {
             }
         }
 
+        It 'does not send think unless thinking is turned off' {
+            Mock Invoke-RestMethod -ModuleName TidyNotes { @{ message = @{ content = 'x' } } }
+            $null = Invoke-TidyNotesLlm -Stage Capture -Prompt 'hi'
+            Should -Invoke Invoke-RestMethod -ModuleName TidyNotes -Times 1 -Exactly -ParameterFilter { -not ($Body | ConvertFrom-Json).PSObject.Properties['think'] }
+        }
+
+        It 'sends think=false when the stage setting is off, and only for that stage' {
+            Set-TidyNotesConfig -Name CaptureThinking -Value off
+            Mock Invoke-RestMethod -ModuleName TidyNotes { @{ message = @{ content = 'x' } } }
+            $null = Invoke-TidyNotesLlm -Stage Capture -Prompt 'hi'
+            Should -Invoke Invoke-RestMethod -ModuleName TidyNotes -Times 1 -Exactly -ParameterFilter { ($Body | ConvertFrom-Json).think -eq $false }
+            $null = Invoke-TidyNotesLlm -Stage Tidy -Prompt 'hi'
+            Should -Invoke Invoke-RestMethod -ModuleName TidyNotes -Times 1 -Exactly -ParameterFilter { -not ($Body | ConvertFrom-Json).PSObject.Properties['think'] }
+        }
+
+        It 'lets -Thinking override the setting in either direction, and keeps -NoThink working' {
+            Mock Invoke-RestMethod -ModuleName TidyNotes { @{ message = @{ content = 'x' } } }
+            $null = Invoke-TidyNotesLlm -Stage Capture -Prompt 'hi' -Thinking Off
+            Should -Invoke Invoke-RestMethod -ModuleName TidyNotes -Times 1 -Exactly -ParameterFilter { ($Body | ConvertFrom-Json).think -eq $false }
+
+            Set-TidyNotesConfig -Name TidyThinking -Value off
+            $null = Invoke-TidyNotesLlm -Stage Tidy -Prompt 'hi' -Thinking Auto
+            Should -Invoke Invoke-RestMethod -ModuleName TidyNotes -Times 1 -Exactly -ParameterFilter { -not ($Body | ConvertFrom-Json).PSObject.Properties['think'] }
+
+            $null = Invoke-TidyNotesLlm -Stage Capture -Prompt 'hi' -NoThink
+            Should -Invoke Invoke-RestMethod -ModuleName TidyNotes -Times 2 -Exactly -ParameterFilter { ($Body | ConvertFrom-Json).think -eq $false }
+        }
+
         It 'sends the schema as the format and returns a parsed result' {
             Mock Invoke-RestMethod -ModuleName TidyNotes { @{ message = @{ content = '{"note":"Ollama"}' } } }
             $schema = @{ type = 'object'; properties = @{ note = @{ type = 'string' } }; required = @('note') }

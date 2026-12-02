@@ -99,11 +99,13 @@ function Get-TidyNotesFilingDecision {
         [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Index,
         [Parameter(Mandatory)][string]$NotesDir,
         # Overrides the configured model for this call (used by the benchmark).
-        [string]$Model
+        [string]$Model,
+        [ValidateSet('Auto', 'Off')][string]$Thinking
     )
 
     $modelArgs = @{}
-    if ($Model) { $modelArgs['Model'] = $Model }
+    if ($Model)    { $modelArgs['Model'] = $Model }
+    if ($Thinking) { $modelArgs['Thinking'] = $Thinking }
 
     $snippet    = "$($Fragment.Heading)`n$($Fragment.Body)"
     $candidates = @(Select-TidyNotesCandidates -Index $Index -Text $snippet)
