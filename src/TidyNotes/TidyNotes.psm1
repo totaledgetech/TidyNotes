@@ -9,3 +9,29 @@ foreach ($folder in 'Private', 'Public') {
         Get-ChildItem -Path $path -Filter '*.ps1' -File | ForEach-Object { . $_.FullName }
     }
 }
+
+# Tab completion. These script blocks are defined here, so they can call the module's own functions.
+Register-ArgumentCompleter -CommandName 'notes', 'editnote', 'Show-TidyNotesNote', 'Edit-TidyNotesNote', 'Get-TidyNotesNote' `
+    -ParameterName 'Name' -ScriptBlock {
+    param($commandName, $parameterName, $wordToComplete)
+    try {
+        $word  = ($wordToComplete -replace "^['`"]|['`"]$", '').Trim()
+        $names = @(Get-TidyNotesNote | ForEach-Object { $_.Name } | Sort-Object)
+
+        $hits = @($names | Where-Object { $_.StartsWith($word, [StringComparison]::OrdinalIgnoreCase) })
+        if ($hits.Count -eq 0 -and $word) { $hits = @($names | Where-Object { $_ -like "*$word*" }) }
+
+        foreach ($name in $hits) {
+            $text = if ($name -match '[\s'']') { "'" + ($name -replace "'", "''") + "'" } else { $name }
+            [System.Management.Automation.CompletionResult]::new($text, $name, 'ParameterValue', $name)
+        }
+    }
+    catch { }
+}
+
+Register-ArgumentCompleter -CommandName 'Set-TidyNotesConfig' -ParameterName 'Name' -ScriptBlock {
+    param($commandName, $parameterName, $wordToComplete)
+    (Get-TidyNotesDefaults).Keys | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {
+        [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
+    }
+}

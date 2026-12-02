@@ -19,5 +19,7 @@ function Get-TidyNotesDefaults {
         # Context window in tokens. Ollama's own default is small and silently truncates long
         # input, so we set it explicitly. Raise it for long captures if your hardware allows.
         NumCtx       = '8192'
+        # Program used by editnote. Falls back to $env:EDITOR, then notepad, if it is not installed.
+        Editor       = 'nvim'
     }
 }
