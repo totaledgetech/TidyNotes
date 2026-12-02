@@ -18,6 +18,7 @@
         'Show-TidyNotesNote'
         'Edit-TidyNotesNote'
         'Test-TidyNotesModel'
+        'Update-TidyNotesIndex'
         'Install-TidyNotes'
         'Uninstall-TidyNotes'
         'Send-TidyNotesToast'

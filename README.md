@@ -79,6 +79,22 @@ editnote git             # open a note in your editor
 
 Tab completion works for note names. Searches are literal and case-insensitive, so apostrophes and symbols are safe.
 
+### Search by meaning
+
+Word search only finds the words you type. **Semantic search** finds notes by what they are about, so you can ask a question in your own words:
+
+```powershell
+ollama pull nomic-embed-text                       # once: a small (274 MB) embedding model
+notes -s how do I take back my last commit         # finds your "git reset" section even if it never says "take back"  (-s is short for -Semantic)
+```
+
+Each result shows a score (higher is closer in meaning), the note and section it came from, and the line it starts on. Only the best section of each note is shown, and `-Top 10` shows more notes.
+
+- Every section of every note is turned into a vector by the embedding model and kept in an index next to your settings file, **never in your notes folder**, so it is never committed.
+- The index keeps itself current: before a search it re-embeds only the notes that changed (a quick check), so there is nothing to rebuild by hand. `Update-TidyNotesIndex -Force` rebuilds everything if you ever want to.
+- Scores depend on the embedding model, so compare them within one search rather than against a fixed number.
+- The model is the `EmbeddingModel` setting. `embeddinggemma` (622 MB) is a larger alternative; after changing it, the index is rebuilt automatically.
+
 ### What a note looks like
 
 ```markdown
@@ -160,6 +176,7 @@ Stored in `%APPDATA%\TidyNotes\config.json`; change them with `Set-TidyNotesConf
 | `NumCtx` | `8192` | Context window in tokens. Raise it for very long captures. |
 | `CaptureThinking` | `auto` | `off` switches thinking off for capture on models that think, which is usually much faster |
 | `TidyThinking` | `auto` | The same for tidy. Measure the effect first: thinking may help filing accuracy. |
+| `EmbeddingModel` | `nomic-embed-text` | Model for search by meaning (`notes -Semantic`) |
 | `Editor` | `nvim` | Used by `editnote` (falls back to `$env:EDITOR`, then notepad) |
 
 ## Your notes and git
