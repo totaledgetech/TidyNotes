@@ -16,5 +16,8 @@ function Get-TidyNotesDefaults {
         # A different model can be used per stage (small and fast for capture, stronger for tidy).
         CaptureModel = 'gemma3:4b'
         TidyModel    = 'gemma3:4b'
+        # Context window in tokens. Ollama's own default is small and silently truncates long
+        # input, so we set it explicitly. Raise it for long captures if your hardware allows.
+        NumCtx       = '8192'
     }
 }
