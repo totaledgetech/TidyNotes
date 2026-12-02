@@ -1,0 +1,278 @@
+TidyNotes Install Steps:
+
+1. Check for wsl:
+	wsl --status
+	wsl --install (if not installed)
+	wsl -l -v  (Check for existing Distros)
+	wsl --install -d Ubuntu-24.04 (Install Ubuntu 24.04)
+	wsl -l -v (Verify Ubuntu installed)
+	wsl -d Ubuntu-24.04 (Launch Ubuntu)
+2. From inside Ubuntu:
+	sudo apt update && sudo apt upgrade -y
+	sudo apt install -y curl jq git
+3. Install Ollama
+	winget install Ollama.Ollama
+	ollama --version (Verify version)
+3. Test Ollama from Windows
+	curl http://localhost:11434 (Should get "Ollama is running" back)
+4. Test Ollama from Ubuntu
+	From Windows side:
+		notepad "$env:USERPROFILE\.wslconfig" (Yes to create if file does not exist.)
+		Add / Update the following:
+			[wsl2]
+			networkingMode=mirrored
+		wsl --shutdown
+		wsl
+	From WSL:
+	curl http://localhost:11434 (Should get Ollama is running)
+5. Pull model into Ollama:
+	ollama pull gemma3:4b (Do this from Windows PowerShell)
+	Ollama list (Verify gemma3:4b)
+6. Test from Ubuntu:
+	curl http://localhost:11434/api/tags | jq  (Will dump info about models, etc.)
+7. Test prompt from Ubuntu:
+	curl -s http://localhost:11434/api/generate \
+  	-d '{
+  	  "model":"gemma3:4b",
+   	 "prompt":"Reply with exactly: Notes test successful",
+   	 "stream":false
+  	}' | jq -r '.response'
+8. Setup folders and files on Ubuntu:
+	mkdir -p ~/bin
+9. Add ~/bin to path on Ubuntu:
+	echo 'export PATH="$HOME/bin:$PATH"' >> ~/.bashrc
+	source ~/.bashrc
+10. Install PowerShell 7 and AutoHotkey in Windows (the AHK hotkeys launch pwsh.exe):
+	winget install --id Microsoft.PowerShell
+	winget install -e --id AutoHotkey.AutoHotkey
+11. Install BurntToast in Windows:
+	Install-Module BurntToast -Scope CurrentUser
+12. Install Glow in windows:
+	winget install charmbracelet.glow
+13. Create the folder structure on Windows:
+	D:\IT\Notes
+	├── inbox.md
+	├── Ignored.md
+	└── .backup (Folder)
+	D:\IT\TidyNotes (the app; see the tree in step 14)
+14. Copy all relevant files from the Windows 11 and Ubuntu side into their correct folders.
+	Ubuntu:
+		~
+		├── .bashrc
+		└── bin
+			├── .notes-lib.sh
+    			├── capture
+    			├── notes
+    			└── tidy
+
+	Windows:
+		D:\IT
+		├── Notes                 (your notes; holds inbox.md and .backup)
+		│   ├── inbox.md
+		│   ├── Ignored.md
+		│   └── .backup
+		└── TidyNotes             (the app)
+		    ├── assets\TidyNotes.png       (toast icon; loaded by the scripts from here,
+		    │                               no longer copied into the BurntToast module folder)
+		    ├── hotkeys\TidyNotes.ahk
+		    ├── legacy\capture.ps1
+		    ├── legacy\notify-captured.ps1
+		    ├── legacy\tidy.ps1
+		    └── legacy\wsl\               (.notes-lib.sh, capture, notes, tidy:
+		                                    copy these to ~/bin in Ubuntu)
+	(The scripts expect the notes folder at D:\IT\Notes on Windows,
+	 which is /mnt/d/IT/Notes from inside WSL. This is set in ~/bin/.notes-lib.sh.)
+15. Add the following to $PROFILE in PowerShell to be able to search using: notes whatever_you_search_for:
+	(NOTE: This is the basic version. The "Added functionality" section below has the
+	 newer version with tab-completion; use that one instead.)
+	function notes {
+		param(
+		[Parameter(ValueFromRemainingArguments = $true)]
+		[string[]]$Search
+		)
+		$term = $Search -join ' '
+		wsl bash -lc "notes '$term'"
+	}
+
+
+Commands worth remembering:
+-Check if Ollama is up:
+	curl http://localhost:11434
+-Stop WSL:
+	wsl --shutdown
+-Check running SWL distros:
+	wsl --list --running
+-Start Ubuntu:
+	wsl
+-Refresh .notes-lib.sh if changes were made:
+	source ~/bin/.notes-lib.sh
+	
+
+*****  Added functionality:
+1. Install NeoVim on Windows:
+	winget install Neovim.Neovim
+2. Update PowerShell $PROFILE to:
+
+Set-Alias -Name vi -Value nvim
+function notes {
+    param(
+        [Parameter(Position = 0, Mandatory = $false)]
+        [ArgumentCompleter({
+            param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)
+            
+            $notesDir = "D:\IT\Notes"
+            if (-not (Test-Path $notesDir)) { return }
+
+            # Strip any active typing quote fragments
+            $cleanWord = $wordToComplete -replace "^['`"]|['`"]$"
+
+            Get-ChildItem -Path $notesDir -Filter *.md |
+                Where-Object { $_.Name -notmatch '^(inbox|Ignored)\.md$' } |
+                Where-Object { $_.Name -like "$cleanWord*" } |
+                ForEach-Object {
+                    $name = $_.Name
+                    # Securely wrap filenames with spaces in clean quotes
+                    $completionText = if ($name -like '* *') { "`"$name`"" } else { $name }
+
+                    [System.Management.Automation.CompletionResult]::new(
+                        $completionText, 
+                        $name, 
+                        [System.Management.Automation.CompletionResultType]::ParameterValue, 
+                        $name
+                    )
+                }
+        })]
+        [string]$SearchText
+    )
+
+    # Reconstruct multi-word search string seamlessly
+    if ($args) {
+        $term = "$SearchText $($args -join ' ')"
+    } else {
+        $term = $SearchText
+    }
+    
+    # Strip any outer wrapping quotes added by tab selection
+    $term = $term -replace "^['`"]|['`"]$"
+    
+    wsl bash -lc "notes '$term'"
+}
+function editnote {
+    param(
+        [Parameter(Position = 0, Mandatory = $false)]
+        [ArgumentCompleter({
+            param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)
+            
+            $notesDir = "D:\IT\Notes"
+            if (-not (Test-Path $notesDir)) { return }
+
+            # Strip any active typing quote fragments
+            $cleanWord = $wordToComplete -replace "^['`"]|['`"]$"
+
+            Get-ChildItem -Path $notesDir -Filter *.md |
+                Where-Object { $_.Name -notmatch '^(inbox|Ignored)\.md$' } |
+                Where-Object { $_.Name -like "$cleanWord*" } |
+                ForEach-Object {
+                    $name = $_.Name
+                    # Securely wrap filenames with spaces in clean quotes
+                    $completionText = if ($name -like '* *') { "`"$name`"" } else { $name }
+
+                    [System.Management.Automation.CompletionResult]::new(
+                        $completionText, 
+                        $name, 
+                        [System.Management.Automation.CompletionResultType]::ParameterValue, 
+                        $name
+                    )
+                }
+        })]
+        [string]$FileName
+    )
+
+    $notesDir = "D:\IT\Notes"
+    
+    # Capture any trailing word arguments just in case quotes were missed
+    if ($args) {
+        $cleanName = "$FileName $($args -join ' ')"
+    } else {
+        $cleanName = $FileName
+    }
+    
+    # Strip any outer wrapping quotes added by tab selection
+    $cleanName = $cleanName -replace "^['`"]|['`"]$"
+    
+    if (Test-Path "$notesDir\$cleanName") {
+        # Launch Neovim natively in the terminal to edit the note file
+        nvim "$notesDir\$cleanName"
+    } else {
+        Write-Warning "Note file '$cleanName' not found inside $notesDir"
+    }
+}
+
+* notes football:  Will search for football in any notes files.
+* notes foot[TAB]: Will autocomplete for any .md files that start with "foot" and open the acutal notes file.
+* editnote foot[TAB]: Will autocomplete for any .md files that start with "foot" and open in NeoVim for editing.
+
+-----
+Install Opencode in WSL:
+
+curl -fsSL https://opencode.ai/install | bash
+source ~/.bashrc
+
+Launch Opencode:
+opencode
+
+Connect to Ollama:
+nano ~/.config/opencode/opencode.json
+
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "ollama/qwen3.8:27b",
+  "provider": {
+    "ollama": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Ollama",
+      "options": {
+        "baseURL": "http://localhost:11434/v1"
+      },
+      "models": {
+        "qwen3.8:27b": {
+          "name": "qwen3.8:27b"
+        }
+      }
+    }
+  }
+}
+
+** This example is using qwen3.8:27b which is installed in Ollama running on Windows 11 side.
+
+To configure model parameters (example "no think"):
+
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "ollama/qwen3.8:27b",
+  "provider": {
+    "ollama": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Ollama",
+      "options": {
+        "baseURL": "http://localhost:11434/v1"
+      },
+      "body": {
+        "options": {
+          "think": false
+        }
+      },
+      "models": {
+        "qwen3.8:27b": {
+          "name": "qwen3.8:27b",
+          "body": {
+            "options": {
+              "think": false
+            }
+          }
+        }
+      }
+    }
+  }
+}
+

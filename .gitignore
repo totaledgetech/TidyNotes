@@ -1,0 +1,11 @@
+@'
+# local backups / scratch
+*.bak
+*.zip
+Thumbs.db
+.DS_Store
+
+# editor folders
+.vscode/
+.idea/
+'@ | Set-Content .gitignore

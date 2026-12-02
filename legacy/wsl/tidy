@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/.notes-lib.sh"
+
+if [[ "${1:-}" == "--undo" ]]; then
+    restore_backup
+    exit 0
+fi
+backup_path="$(create_backup)"
+
+echo "Backup created: $backup_path"
+processed_count=0
+ignored_count=0
+updated_notes=""
+tmp_inbox="$(mktemp)"
+current=""
+
+while IFS= read -r line || [[ -n "$line" ]]; do
+
+    if [[ "$line" =~ ^-\ \[ ]]; then
+
+        if [[ -n "$current" ]]; then
+
+            knowledge="$(echo "$current" | sed '1d')"
+            knowledge="$(trim "$knowledge")"
+
+            # Bypassed llm_should_keep check; directly process content
+            note_name="$(llm_note_name "$knowledge")"
+            note_name="$(normalize_note_name "$note_name")"
+
+            existing_note="$(find_existing_note "$note_name" || true)"
+
+            if [[ -n "$existing_note" ]]; then
+                note_file="$existing_note"
+            else
+                note_file="$(note_file_for "$note_name")"
+                touch "$note_file"
+            fi
+
+            bullet="- $knowledge"
+
+            if ! grep -Fxq -- "$bullet" "$note_file" 2>/dev/null; then
+                echo "$bullet" >> "$note_file"
+            fi
+
+            processed_count=$((processed_count + 1))
+
+            if [[ ",$updated_notes," != *",$note_name,"* ]]; then
+                if [[ -z "$updated_notes" ]]; then
+                    updated_notes="$note_name"
+                else
+                    updated_notes="$updated_notes, $note_name"
+                fi
+            fi
+
+            echo "Processed: $note_name"
+        fi
+
+        current="$line"
+
+    else
+        current="${current}"$'\n'"$line"
+    fi
+
+done < "$NOTES_INBOX"
+
+# Process the final entry in the file
+if [[ -n "$current" ]]; then
+
+    knowledge="$(echo "$current" | sed '1d')"
+    knowledge="$(trim "$knowledge")"
+
+    note_name="$(llm_note_name "$knowledge")"
+    note_name="$(normalize_note_name "$note_name")"
+
+    existing_note="$(find_existing_note "$note_name" || true)"
+
+    if [[ -n "$existing_note" ]]; then
+        note_file="$existing_note"
+    else
+        note_file="$(note_file_for "$note_name")"
+        touch "$note_file"
+    fi
+    bullet="$knowledge"
+
+    echo >> "$note_file"
+    echo "$bullet" >> "$note_file"
+
+    processed_count=$((processed_count + 1))
+
+    if [[ ",$updated_notes," != *",$note_name,"* ]]; then
+        if [[ -z "$updated_notes" ]]; then
+            updated_notes="$note_name"
+        else
+            updated_notes="$updated_notes, $note_name"
+        fi
+    fi
+fi
+
+cp "$tmp_inbox" "$NOTES_INBOX"
+rm -f "$tmp_inbox"
+
+echo "PROCESSED=$processed_count"
+echo "IGNORED=$ignored_count"
+echo "UPDATED=$updated_notes"
+

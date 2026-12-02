@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/.notes-lib.sh"
+
+ensure_inbox
+
+if [[ $# -gt 0 ]]; then
+    RAW_TEXT="$*"
+else
+    RAW_TEXT="$(cat)"
+fi
+
+RAW_TEXT="$(trim "$RAW_TEXT")"
+
+if [[ -z "$RAW_TEXT" ]]; then
+    echo "No text received."
+    exit 1
+fi
+
+# Request generation from our fixed library prompt
+CLEAN_TEXT="$(llm_summarize "$RAW_TEXT")"
+
+if [[ -z "$CLEAN_TEXT" ]]; then
+    CLEAN_TEXT="$RAW_TEXT"
+fi
+
+{
+    echo "- [$(now)]"
+    echo "$CLEAN_TEXT"
+    echo
+} >> "$NOTES_INBOX"
+
+echo "Captured."
+
