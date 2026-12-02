@@ -17,6 +17,8 @@
         'Search-TidyNotesNote'
         'Show-TidyNotesNote'
         'Edit-TidyNotesNote'
+        'Install-TidyNotes'
+        'Uninstall-TidyNotes'
         'Send-TidyNotesToast'
         'Invoke-TidyNotesHotkey'
         'notes'
