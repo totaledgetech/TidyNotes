@@ -29,14 +29,19 @@ function Invoke-TidyNotesLlm {
         [hashtable]$Schema,
         [string]$Model,
         [int]$TimeoutSec = 120,
-        # For thinking models (e.g. qwen3): skip the reasoning phase for a faster answer.
+        # For thinking models (e.g. qwen3, gemma4): Off skips the reasoning phase for a faster answer,
+        # Auto leaves the model's default. When omitted, the CaptureThinking / TidyThinking setting is used.
+        [ValidateSet('Auto', 'Off')][string]$Thinking,
+        # Same as -Thinking Off (kept for scripts that already use it).
         [switch]$NoThink
     )
 
     $config = Get-TidyNotesConfig
     if (-not $Model) { $Model = $config."${Stage}Model" }
     $numCtx = [int]$config.NumCtx
-
+    $thinkingMode = if ($PSBoundParameters.ContainsKey('Thinking')) { $Thinking }
+                    elseif ($NoThink) { 'Off' }
+                    else { [string]$config."${Stage}Thinking" }
     $messages = @()
     if ($System) { $messages += @{ role = 'system'; content = $System } }
     $messages += @{ role = 'user'; content = $Prompt }
@@ -48,7 +53,7 @@ function Invoke-TidyNotesLlm {
         options  = @{ temperature = 0; num_ctx = $numCtx }
     }
     if ($Schema)  { $body['format'] = $Schema }
-    if ($NoThink) { $body['think']  = $false }
+    if ($thinkingMode -eq 'Off') { $body['think'] = $false }
 
     $response = Invoke-OllamaRequest -Path '/api/chat' -Method Post -Body $body -TimeoutSec $TimeoutSec
 

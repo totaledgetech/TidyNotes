@@ -58,6 +58,15 @@ Describe 'TidyNotes config' {
         (Get-TidyNotesConfig).InboxPath | Should -Be 'X:\MyNotes\inbox.md'
     }
 
+    It 'defaults thinking to auto for both stages and only accepts auto or off' {
+        $c = Get-TidyNotesConfig
+        $c.CaptureThinking | Should -Be 'auto'
+        $c.TidyThinking    | Should -Be 'auto'
+        Set-TidyNotesConfig -Name CaptureThinking -Value off
+        (Get-TidyNotesConfig).CaptureThinking | Should -Be 'off'
+        { Set-TidyNotesConfig -Name TidyThinking -Value maybe } | Should -Throw "*must be 'auto' or 'off'*"
+    }
+
     It 'rejects unknown setting names' {
         { Set-TidyNotesConfig -Name Bogus -Value 'x' } | Should -Throw '*Unknown setting*'
     }

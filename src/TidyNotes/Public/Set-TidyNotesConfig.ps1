@@ -25,6 +25,10 @@ function Set-TidyNotesConfig {
         throw "Unknown setting '$Name'. Valid settings: $($valid -join ', ')"
     }
 
+    if ($Name -like '*Thinking' -and $Value -notin 'auto', 'off') {
+        throw "$Name must be 'auto' or 'off'."
+    }
+
     $configPath = Get-TidyNotesConfigPath
     $user = @{}
     if (Test-Path -LiteralPath $configPath) {

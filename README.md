@@ -135,13 +135,16 @@ Set-TidyNotesConfig -Name TidyModel -Value qwen3.8:27b
 ```powershell
 Test-TidyNotesModel                                       # the models in your config
 Test-TidyNotesModel -Model gemma3:4b, qwen3.8:27b         # compare (Tab completes installed models)
-Test-TidyNotesModel -Model gemma3:4b -Quick               # a fast check
-Test-TidyNotesModel -Model gemma3:4b -Repeat 3            # small models vary, so repeat for a truer score
+Test-TidyNotesModel -Model gemma3:4b -Quick               # a fast check (its recommendation is marked provisional)
+Test-TidyNotesModel -Model qwen3.8:27b -Thinking Auto, Off   # does thinking help, or only cost time?
 ```
 
 - **Capture** is scored on messy samples (a Reddit thread, a script with chatter, a JSON config, a short tip, a long thread): the commands and facts must survive, the usernames and chatter must go, and the result must be well formed.
-- **Tidy** is scored on whether the real filing logic puts 10 snippets in the right note. A wrong answer is either a **Duplicate** (a new note although one existed) or **Misfiled** (the wrong note).
-- The report shows score, time per call, load time and size, then recommends the **fastest model that reaches the quality bar** (90% for capture, 80% for tidy). Use `-PassThru` to get the results as objects, including exactly which checks failed.
+- **Tidy** is scored on whether the real filing logic puts 24 snippets in the right note. A wrong answer is either a **Duplicate** (a new note although one existed) or **Misfiled** (the wrong note).
+- The report shows score, time per call, load time and size, then recommends the **fastest model that reaches the quality bar** (90% for capture, 95% for tidy, since a wrong filing costs more than a second of waiting). Use `-PassThru` to get the results as objects, including exactly which checks failed.
+- **Thinking models** (for example qwen3 and gemma4) reason before they answer, which can make each call several times slower. `-Thinking Auto, Off` tests both ways so you can see whether the reasoning is worth the time, and the `CaptureThinking` / `TidyThinking` settings turn it off for a stage.
+
+**Read the numbers with some suspicion.** Borderline samples can flip between sessions even at temperature 0, and each sample moves the score by a few points, so treat differences of a few points as noise and compare models in the *same* run. A recommendation based on only a handful of samples (including any `-Quick` run) is labelled **provisional**. Repeating the same samples with `-Repeat` mostly steadies the timings, because a model tends to give the same answer to the same question within a session.
 
 ## Settings
 
@@ -154,6 +157,8 @@ Stored in `%APPDATA%\TidyNotes\config.json`; change them with `Set-TidyNotesConf
 | `TidyModel` | `gemma3:4b` | Model for choosing where things go |
 | `OllamaUrl` | `http://localhost:11434` | Where Ollama listens |
 | `NumCtx` | `8192` | Context window in tokens. Raise it for very long captures. |
+| `CaptureThinking` | `auto` | `off` switches thinking off for capture on models that think, which is usually much faster |
+| `TidyThinking` | `auto` | The same for tidy. Measure the effect first: thinking may help filing accuracy. |
 | `Editor` | `nvim` | Used by `editnote` (falls back to `$env:EDITOR`, then notepad) |
 
 ## Your notes and git

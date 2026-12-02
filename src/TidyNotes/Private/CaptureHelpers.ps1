@@ -132,12 +132,14 @@ function Get-TidyNotesFragment {
         [Parameter(Mandatory)][string]$Text,
         [Parameter(Mandatory)][ValidateSet('Capture', 'Tidy')][string]$Stage,
         # Overrides the configured model for this call (used by the benchmark).
-        [string]$Model
+        [string]$Model,
+        [ValidateSet('Auto', 'Off')][string]$Thinking
     )
 
     $config = Get-TidyNotesConfig
     $modelArgs = @{}
-    if ($Model) { $modelArgs['Model'] = $Model }
+    if ($Model)    { $modelArgs['Model'] = $Model }
+    if ($Thinking) { $modelArgs['Thinking'] = $Thinking }
 
     # Leave room in the context window for the instructions and the answer (about 3 chars/token).
     $maxChars = [Math]::Max(2000, ([int]$config.NumCtx - 1500) * 3)

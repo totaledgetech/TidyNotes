@@ -123,6 +123,20 @@ function Get-TidyNotesBenchmarkTidyCase {
         [pscustomobject]@{ Name = 'bitlocker';      Quick = $false; Expect = 'NEW';        Heading = 'BitLocker recovery key rotation';      Body = 'In Intune, rotate the BitLocker recovery key from the device actions menu after it has been used.' }
         [pscustomobject]@{ Name = 'wsl export';     Quick = $false; Expect = 'WSL';        Heading = 'Exporting a WSL distro';               Body = 'Run `wsl --export Ubuntu-24.04 backup.tar` to save a distro to a tar file.' }
         [pscustomobject]@{ Name = 'context menu';   Quick = $false; Expect = 'NEW';        Heading = 'Restoring the classic context menu';   Body = 'Add the registry key that disables the Windows 11 compact menu to get the full right-click menu back.' }
+        [pscustomobject]@{ Name = 'git clone';      Quick = $false; Expect = 'Git';        Heading = 'Cloning a repository';                 Body = 'Run `git clone <url>` to download a repository with its full history into a new folder.' }
+        [pscustomobject]@{ Name = 'git branch';     Quick = $false; Expect = 'Git';        Heading = 'Creating a branch from main';          Body = 'Run `git switch -c fix/login main` to create a branch from main and switch to it.' }
+        [pscustomobject]@{ Name = 'git amend';      Quick = $false; Expect = 'Git';        Heading = 'Fixing the last commit message';       Body = 'Run `git commit --amend -m "new message"` to rewrite the message of the latest commit.' }
+        [pscustomobject]@{ Name = 'ollama ps';      Quick = $false; Expect = 'Ollama';     Heading = 'Checking which models are loaded';     Body = 'Run `ollama ps` to see the models in memory and how much memory each one uses.' }
+        [pscustomobject]@{ Name = 'ollama rm';      Quick = $false; Expect = 'Ollama';     Heading = 'Removing a model';                     Body = 'Run `ollama rm <model>` to delete a model and free its disk space.' }
+        [pscustomobject]@{ Name = 'keep alive';     Quick = $false; Expect = 'Ollama';     Heading = 'Keeping a model loaded longer';        Body = 'Set the OLLAMA_KEEP_ALIVE environment variable, for example to 30m, so models stay in memory between requests.' }
+        [pscustomobject]@{ Name = 'wsl list';       Quick = $false; Expect = 'WSL';        Heading = 'Listing installed distros';            Body = 'Run `wsl -l -v` to list every installed distro with its state and WSL version.' }
+        [pscustomobject]@{ Name = 'wsl default';    Quick = $false; Expect = 'WSL';        Heading = 'Setting the default distro';           Body = 'Run `wsl --set-default Ubuntu-24.04` so a plain `wsl` command starts that distro.' }
+        [pscustomobject]@{ Name = 'profile path';   Quick = $false; Expect = 'PowerShell'; Heading = 'Finding the profile file';             Body = 'Type `$PROFILE` to print the path of the profile script that runs when PowerShell starts.' }
+        [pscustomobject]@{ Name = 'unblock file';   Quick = $false; Expect = 'PowerShell'; Heading = 'Running a downloaded script';          Body = 'Run `Unblock-File .\script.ps1` to remove the downloaded-from-the-internet mark that blocks it.' }
+        [pscustomobject]@{ Name = 'foreach files';  Quick = $false; Expect = 'PowerShell'; Heading = 'Doing something to every file';        Body = 'Pipe `Get-ChildItem` into `ForEach-Object { ... }` to run a script block on each file.' }
+        [pscustomobject]@{ Name = 'wifi qr';        Quick = $false; Expect = 'NEW';        Heading = 'Sharing a Wi-Fi password by QR code';  Body = 'On a phone, open the saved network in Wi-Fi settings and choose Share to show a QR code others can scan.' }
+        [pscustomobject]@{ Name = 'quick access';   Quick = $false; Expect = 'NEW';        Heading = 'Pinning a folder to Quick access';     Body = 'Right-click a folder in File Explorer and choose Pin to Quick access so it shows in the sidebar.' }
+        [pscustomobject]@{ Name = 'pdf images';     Quick = $false; Expect = 'NEW';        Heading = 'Converting a PDF to images';           Body = 'Run `pdftoppm -png input.pdf page` to save every page of a PDF as a numbered PNG image.' }
     )
 }
 
@@ -192,23 +206,118 @@ function Get-TidyNotesInstalledModel {
 
 function Get-TidyNotesModelRecommendation {
     <#
-    Picks, per stage, the fastest model that reaches a quality bar (90% for capture, 80% for tidy).
+    Picks, per stage, the fastest model that reaches a quality bar (90% for capture, 95% for tidy).
     If none reaches it, picks the most accurate one and says so.
     #>
     param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Results)
 
-    $bars = @{ Capture = 0.9; Tidy = 0.8 }
+    # Tidy's bar is higher because filing is where mistakes cost something (a wrong or duplicate note),
+    # while speed hardly matters: it runs on demand, not while you work.
+    $bars = @{ Capture = 0.9; Tidy = 0.95 }
     foreach ($stage in 'Capture', 'Tidy') {
         $rows = @($Results | Where-Object { $_.Stage -eq $stage -and $_.Status -eq 'Ok' })
         if ($rows.Count -eq 0) { continue }
 
         $good = @($rows | Where-Object { $_.Score -ge $bars[$stage] } | Sort-Object AvgSeconds)
-        if ($good.Count -gt 0) {
-            [pscustomobject]@{ Stage = $stage; Model = $good[0].Model; MetBar = $true; Score = $good[0].Score; AvgSeconds = $good[0].AvgSeconds }
+        $pick = $null; $met = $false
+        if ($good.Count -gt 0) { $pick = $good[0]; $met = $true }
+        else { $pick = $rows | Sort-Object @{ Expression = 'Score'; Descending = $true }, AvgSeconds | Select-Object -First 1 }
+
+        # Repeating the same samples adds little (answers come out nearly identical in a session), so
+        # confidence depends on how many DIFFERENT samples were tested. A short list is a small sample:
+        # one borderline sample can move the score by several points.
+        $needed = @{ Capture = 5; Tidy = 20 }
+        [pscustomobject]@{
+            Stage = $stage; Model = $pick.Model; Thinking = $pick.Thinking; MetBar = $met
+            Score = $pick.Score; AvgSeconds = $pick.AvgSeconds; Runs = $pick.Runs
+            Samples = $pick.Samples; Provisional = ($pick.Samples -lt $needed[$stage])
         }
-        else {
-            $best = $rows | Sort-Object @{ Expression = 'Score'; Descending = $true }, AvgSeconds | Select-Object -First 1
-            [pscustomobject]@{ Stage = $stage; Model = $best.Model; MetBar = $false; Score = $best.Score; AvgSeconds = $best.AvgSeconds }
+    }
+}
+
+function Get-TidyNotesBenchmarkOrder {
+    <#
+    The first run uses the natural order. Later runs shuffle it with a fixed seed, so every model sees
+    the same sequence of orders. Order is what actually varies in real use (it changes what the model
+    has cached), and it is what makes repeats independent instead of identical.
+    #>
+    param([Parameter(Mandatory)][object[]]$Cases, [Parameter(Mandatory)][int]$Run)
+
+    if ($Run -le 1 -or $Cases.Count -lt 2) { return @($Cases) }
+    $rng = [System.Random]::new(1000 + $Run)
+    @($Cases | Sort-Object { $rng.Next() })
+}
+
+function Measure-TidyNotesModelStage {
+    <#
+    Runs one stage (Capture or Tidy) of the benchmark for one model, Repeat times, and returns one
+    result row. Thinking is Config (use the configured setting), Auto or Off.
+    #>
+    param(
+        [Parameter(Mandatory)][string]$Model,
+        [Parameter(Mandatory)][ValidateSet('Capture', 'Tidy')][string]$Stage,
+        [Parameter(Mandatory)][object[]]$Cases,
+        [Parameter(Mandatory)][object[]]$Index,
+        [Parameter(Mandatory)][int]$Repeat,
+        [Parameter(Mandatory)][string]$Thinking,
+        [scriptblock]$Say = {}
+    )
+
+    $thinkArgs = @{}
+    if ($Thinking -ne 'Config') { $thinkArgs['Thinking'] = $Thinking }
+    $shownMode = if ($Thinking -eq 'Config') { ([string](Get-TidyNotesConfig)."${Stage}Thinking").ToLower() } else { $Thinking.ToLower() }
+
+    $passed = 0; $total = 0
+    $seconds  = [System.Collections.Generic.List[double]]::new()
+    $failures = [System.Collections.Generic.List[string]]::new()
+    $right    = @{}      # sample name -> how many runs it was fully right
+    foreach ($case in $Cases) { $right[$case.Name] = 0 }
+
+    foreach ($run in 1..$Repeat) {
+        foreach ($case in (Get-TidyNotesBenchmarkOrder -Cases $Cases -Run $run)) {
+            $watch = [System.Diagnostics.Stopwatch]::StartNew()
+            $result = $null; $failure = $null
+
+            if ($Stage -eq 'Capture') {
+                try { $result = Get-TidyNotesFragment -Text $case.Text -Stage Capture -Model $Model @thinkArgs }
+                catch { $failure = $_.Exception.Message }
+                $watch.Stop()
+
+                $score = Measure-TidyNotesCaptureCase -Case $case -Fragment $result -Failure $failure
+                $passed += $score.Passed; $total += $score.Total
+                $isRight = ($score.Passed -eq $score.Total)
+                foreach ($check in ($score.Checks | Where-Object { -not $_.Passed })) {
+                    $failures.Add("$($case.Name): $(if ($failure -and $check.Name -eq 'produced a usable note') { $failure } else { $check.Name })")
+                }
+                & $Say ("  capture  {0,-22} {1}  {2}/{3} checks  {4:N1} s" -f $case.Name, $(if ($isRight) { 'ok' } else { 'x ' }), $score.Passed, $score.Total, $watch.Elapsed.TotalSeconds) $(if ($isRight) { 'Gray' } else { 'Yellow' })
+            }
+            else {
+                try {
+                    $fragment = [pscustomobject]@{ Heading = $case.Heading; Body = $case.Body }
+                    $result = Get-TidyNotesFilingDecision -Fragment $fragment -Index $Index -NotesDir 'Bench' -Model $Model @thinkArgs
+                }
+                catch { $failure = $_.Exception.Message }
+                $watch.Stop()
+
+                $score = Measure-TidyNotesTidyCase -Case $case -Decision $result -Failure $failure
+                $total++
+                $isRight = ($score.Outcome -eq 'Correct')
+                if ($isRight) { $passed++ }
+                else { $failures.Add("$($case.Name): $($score.Outcome) (expected $($case.Expect), got $(if ($score.Got) { $score.Got } else { $failure }))") }
+                & $Say ("  tidy     {0,-22} {1,-9} expected {2,-10} got {3,-10} {4:N1} s" -f $case.Name, $score.Outcome, $case.Expect, $score.Got, $watch.Elapsed.TotalSeconds) $(if ($isRight) { 'Gray' } else { 'Yellow' })
+            }
+
+            $seconds.Add($watch.Elapsed.TotalSeconds)
+            if ($isRight) { $right[$case.Name]++ }
         }
+    }
+
+    [pscustomobject]@{
+        Model = $Model; Thinking = $shownMode; Stage = $Stage; Status = 'Ok'
+        Score = [math]::Round($passed / [math]::Max(1, $total), 3); Passed = $passed; Total = $total; Runs = $Repeat; Samples = $Cases.Count
+        AvgSeconds = [math]::Round(($seconds | Measure-Object -Average).Average, 1)
+        TotalSeconds = [math]::Round(($seconds | Measure-Object -Sum).Sum, 1)
+        LoadSeconds = $null; SizeGB = $null; Failures = $failures.ToArray()
+        CaseReliability = @($Cases | ForEach-Object { [pscustomobject]@{ Case = $_.Name; Right = $right[$_.Name]; Runs = $Repeat } })
     }
 }
