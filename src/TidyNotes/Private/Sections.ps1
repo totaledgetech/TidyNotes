@@ -51,6 +51,23 @@ function Find-TidyNotesHeading {
     $sections | Where-Object { $_.Text.StartsWith($wanted, [StringComparison]::OrdinalIgnoreCase) }
 }
 
+function Get-TidyNotesSectionEnd {
+    <#
+    The index of the line after a section's last line of content. The section runs to the next heading
+    of the same or a higher level; the blank lines and "---" rules before that heading are not part of it.
+    #>
+    param(
+        [Parameter(Mandatory)][AllowEmptyString()][string[]]$Lines,
+        [Parameter(Mandatory)][object[]]$Headings,
+        [Parameter(Mandatory)][object]$Target
+    )
+
+    $next = $Headings | Where-Object { $_.Index -gt $Target.Index -and $_.Level -le $Target.Level } | Select-Object -First 1
+    $end  = if ($next) { $next.Index } else { $Lines.Count }
+    while ($end -gt $Target.Index + 1 -and $Lines[$end - 1].Trim() -in '', '---') { $end-- }
+    $end
+}
+
 function Get-TidyNotesSection {
     <#
     Returns the section that starts at a heading: everything up to the next heading of the same or a
