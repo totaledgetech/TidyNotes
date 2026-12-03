@@ -194,6 +194,13 @@ function Install-TidyNotes {
     }
 
     # Summary ---------------------------------------------------------------------------------
+    # Often the installer was started from Windows PowerShell 5.1, which is also what many "PowerShell"
+    # shortcuts open, and the commands are not there.
+    if (-not $SkipProfile -and -not $WhatIfPreference) {
+        Write-Host "`nIMPORTANT: notes and editnote work in PowerShell 7 only." -ForegroundColor Yellow
+        Write-Host 'Open a NEW window: Start menu > "PowerShell 7", or run  pwsh' -ForegroundColor Yellow
+        Write-Host '"Windows PowerShell" (version 5.1) does not have these commands.' -ForegroundColor Yellow
+    }
     $gpu = Get-TidyNotesGpuMemoryMB
     if ($gpu -and $gpu -ge 16000) {
         Write-Host ("`nYour GPU has {0:N0} GB, so larger models are an option. To compare models on your hardware:" -f ($gpu / 1024)) -ForegroundColor DarkGray
