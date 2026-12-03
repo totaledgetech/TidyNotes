@@ -239,7 +239,7 @@ This works in any editor, including Notepad.
 - **Check the name:** a mistyped name starts a new section. The terminal says so before the draft opens.
 - **Changes made meanwhile:** if tidy adds to the note while you are editing, its addition is kept. If the section you are editing changed, nothing is overwritten.
 - **Your draft is not lost:** when it cannot be saved, or you decline to save it, the terminal shows where the draft file is.
-- **Tab completion** also matches text inside a name (`-s commit` then Tab). Type the note name before `-s`.
+- **Tab completion:** **Tab** cycles through section names, and **Ctrl + Space** shows them all as a menu. Both also match text inside a name (type `-s commit` first). Type the note name before `-s`.
 
 ### What a note looks like
 
