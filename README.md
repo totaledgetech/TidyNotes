@@ -15,7 +15,7 @@ A small personal knowledge engine for Windows. Copy text from anywhere (a long R
 
 ## Install
 
-You need Windows 10/11, [winget](https://learn.microsoft.com/windows/package-manager/winget/) (included with current Windows) and Git to download the code (`winget install Git.Git`). While the repository is private, sign in to GitHub first with an account that has access (`gh auth login`). The installer runs from the built-in Windows PowerShell and installs PowerShell 7 itself if it is missing.
+You need Windows 10/11, [winget](https://learn.microsoft.com/windows/package-manager/winget/) (included with current Windows) and the code: clone it with Git (`winget install Git.Git`), or on GitHub choose **Code > Download ZIP** and unzip it (see [Where everything lives](#where-everything-lives)). The installer runs from the built-in Windows PowerShell and installs PowerShell 7 itself if it is missing.
 
 ```powershell
 git clone https://github.com/totaledgetech/TidyNotes.git
@@ -24,6 +24,8 @@ cd TidyNotes
 ```
 
 If PowerShell blocks the script: `powershell -ExecutionPolicy Bypass -File .\install.ps1`
+
+The installer downloads third-party software and AI models, each under its own licence; see [Third-party software and models](#third-party-software-and-models).
 
 The installer asks where your notes should live, then:
 
@@ -347,6 +349,7 @@ src\TidyNotes\        the PowerShell module
 assets\               toast icon and the README diagram (editable in draw.io)
 tests\                Pester tests
 .github\workflows\    runs the tests on GitHub
+LICENSE               the MIT License
 ```
 
 ### Development
@@ -367,3 +370,26 @@ Update-TidyNotesIndex -Force           # rebuild the search-by-meaning index
 Invoke-TidyNotesCapture -Text 'some text'
 Invoke-TidyNotesTidy -WhatIf -Verbose  # preview filing, and see the model's decisions
 ```
+
+## Third-party software and models
+
+TidyNotes does not include or redistribute the software or models below. They are downloaded from their publishers, and your use of them is subject to their licences. When the installer uses winget, it accepts the package and source agreements on your behalf (`--accept-package-agreements --accept-source-agreements`). Use `.\install.ps1 -SkipDependencies` if you would rather install the programs yourself.
+
+| Component | Used for | Licence |
+|---|---|---|
+| [Ollama](https://github.com/ollama/ollama) | Runs the models | MIT |
+| [AutoHotkey v2](https://github.com/AutoHotkey/AutoHotkey) | Hotkeys | GPL-2.0 |
+| [PowerShell 7](https://github.com/PowerShell/PowerShell) | Runs TidyNotes | MIT |
+| [glow](https://github.com/charmbracelet/glow) | Displays notes | MIT |
+| [BurntToast](https://github.com/Windos/BurntToast) | Notifications | MIT |
+| [Neovim](https://github.com/neovim/neovim) (optional) | Editor | Apache-2.0 and Vim |
+| `gemma3:4b` | Default model for capture and tidy | [Gemma Terms of Use](https://ai.google.dev/gemma/terms), including its [Prohibited Use Policy](https://ai.google.dev/gemma/prohibited_use_policy) |
+| `nomic-embed-text` | Search by meaning | Apache-2.0 |
+
+The Gemma terms are Google's own and are not an open-source licence. Read them before using the default model; if you prefer another, set `CaptureModel` and `TidyModel` (see [Models](#models)). Every model has its own terms, which you can read with `ollama show <model> --license`.
+
+AI models make mistakes. Check commands and facts in your notes before relying on them.
+
+## License
+
+TidyNotes is released under the [MIT License](LICENSE). Copyright (c) 2026 Total Edge Tech. The licence covers TidyNotes itself, not the third-party software and models above.
