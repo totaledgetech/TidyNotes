@@ -51,6 +51,34 @@ function Find-TidyNotesHeading {
     $sections | Where-Object { $_.Text.StartsWith($wanted, [StringComparison]::OrdinalIgnoreCase) }
 }
 
+function Get-TidyNotesSectionCompletion {
+    <#
+    Tab completion results for a section name: the note's headings of level 2 and deeper that start
+    with the typed word, or contain it when none start with it. In the order they appear in the note.
+    #>
+    param(
+        [Parameter(Mandatory)][string]$NoteName,
+        [AllowEmptyString()][AllowNull()][string]$Word
+    )
+
+    $note = Resolve-TidyNotesNote -Name $NoteName
+    if (-not $note) { return }
+
+    $typed = ([string]$Word -replace "^['`"]|['`"]$", '').Trim()
+    $names = @(Get-TidyNotesHeading -Lines ([System.IO.File]::ReadAllLines($note.Path)) |
+        Where-Object { $_.Level -ge 2 } | ForEach-Object { $_.Text } | Select-Object -Unique)
+
+    $hits = @($names | Where-Object { $_.StartsWith($typed, [StringComparison]::OrdinalIgnoreCase) })
+    if ($hits.Count -eq 0 -and $typed) { $hits = @($names | Where-Object { $_.Contains($typed, [StringComparison]::OrdinalIgnoreCase) }) }
+
+    foreach ($name in $hits) {
+        # Anything beyond a plain word is quoted: headings often hold spaces, brackets or symbols.
+        $text = if ($name -match '^\w[\w.-]*$') { $name }
+        else { "'" + [System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($name) + "'" }
+        [System.Management.Automation.CompletionResult]::new($text, $name, 'ParameterValue', $name)
+    }
+}
+
 function Get-TidyNotesSectionEnd {
     <#
     The index of the line after a section's last line of content. The section runs to the next heading
