@@ -1,109 +1,123 @@
-<mxGraphModel adaptiveColors="auto" dx="1100" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1100" pageHeight="720" math="0" shadow="0">
+<mxGraphModel adaptiveColors="auto" dx="1100" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1100" pageHeight="750" math="0" shadow="0">
   <root>
-    <mxCell id="0"/>
-    <mxCell id="1" parent="0"/>
+    <mxCell id="0" />
+    <mxCell id="1" parent="0" />
     <mxCell id="lA" value="1 · Capture   (Win + ;)" style="swimlane;horizontal=0;startSize=34;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=#f5f9ff;fontStyle=1;fontSize=13;rounded=0;" vertex="1" parent="1">
-      <mxGeometry x="40" y="40" width="960" height="170" as="geometry"/>
+      <mxGeometry x="40" y="40" width="960" height="170" as="geometry" />
     </mxCell>
     <mxCell id="lB" value="2 · Tidy   (Win + Z)" style="swimlane;horizontal=0;startSize=34;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;swimlaneFillColor=#f5fbf3;fontStyle=1;fontSize=13;rounded=0;" vertex="1" parent="1">
-      <mxGeometry x="40" y="240" width="960" height="230" as="geometry"/>
+      <mxGeometry x="40" y="240" width="960" height="260" as="geometry" />
     </mxCell>
     <mxCell id="lC" value="3 · Find" style="swimlane;horizontal=0;startSize=34;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;swimlaneFillColor=#fffaf2;fontStyle=1;fontSize=13;rounded=0;" vertex="1" parent="1">
-      <mxGeometry x="40" y="500" width="960" height="120" as="geometry"/>
+      <mxGeometry x="40" y="530" width="960" height="120" as="geometry" />
     </mxCell>
     <mxCell id="a1" value="Copy text&lt;br&gt;from anywhere&lt;br&gt;(Win+Shift+T for images)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontSize=12;" vertex="1" parent="1">
-      <mxGeometry x="90" y="68" width="140" height="68" as="geometry"/>
+      <mxGeometry x="90" y="68" width="140" height="68" as="geometry" />
     </mxCell>
     <mxCell id="a2" value="Local model distills it&lt;br&gt;keeps facts and code,&lt;br&gt;drops the noise" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;" vertex="1" parent="1">
-      <mxGeometry x="290" y="60" width="250" height="84" as="geometry"/>
+      <mxGeometry x="290" y="60" width="250" height="84" as="geometry" />
     </mxCell>
     <mxCell id="a3" value="inbox.md" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" vertex="1" parent="1">
-      <mxGeometry x="610" y="62" width="110" height="78" as="geometry"/>
+      <mxGeometry x="610" y="62" width="110" height="78" as="geometry" />
     </mxCell>
-    <mxCell id="t1" value="Toast shows the&lt;br&gt;heading it chose" style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=12;fontColor=#666666;fontStyle=2;" vertex="1" parent="1">
-      <mxGeometry x="770" y="76" width="200" height="50" as="geometry"/>
+    <mxCell id="t1" value="Toast shows the heading&lt;br&gt;and your topic" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=12;fontColor=#666666;fontStyle=2;" vertex="1" parent="1">
+      <mxGeometry x="780" y="152" width="200" height="44" as="geometry" />
     </mxCell>
     <mxCell id="b1" value="Read the inbox&lt;br&gt;(raw entries are&lt;br&gt;distilled first)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontSize=12;" vertex="1" parent="1">
-      <mxGeometry x="90" y="288" width="150" height="80" as="geometry"/>
+      <mxGeometry x="90" y="318" width="150" height="80" as="geometry" />
     </mxCell>
-    <mxCell id="b2" value="Model proposes&lt;br&gt;where it belongs" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;" vertex="1" parent="1">
-      <mxGeometry x="290" y="290" width="170" height="76" as="geometry"/>
+    <mxCell id="b2" value="No topic: model&lt;br&gt;proposes where&lt;br&gt;it belongs" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;" vertex="1" parent="1">
+      <mxGeometry x="290" y="320" width="170" height="76" as="geometry" />
     </mxCell>
     <mxCell id="b3" value="Clearly fits an&lt;br&gt;existing note?&lt;br&gt;(plain checks confirm)" style="rhombus;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontSize=11;" vertex="1" parent="1">
-      <mxGeometry x="500" y="272" width="200" height="112" as="geometry"/>
+      <mxGeometry x="500" y="302" width="200" height="112" as="geometry" />
     </mxCell>
     <mxCell id="b4" value="Append a new section&lt;br&gt;(the title never changes)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontSize=12;" vertex="1" parent="1">
-      <mxGeometry x="730" y="266" width="160" height="64" as="geometry"/>
+      <mxGeometry x="730" y="296" width="160" height="64" as="geometry" />
     </mxCell>
     <mxCell id="b5" value="Create a new note&lt;br&gt;(tags, title, intro)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontSize=12;" vertex="1" parent="1">
-      <mxGeometry x="730" y="350" width="160" height="64" as="geometry"/>
+      <mxGeometry x="730" y="380" width="160" height="64" as="geometry" />
     </mxCell>
     <mxCell id="b6" value="Your&lt;br&gt;notes&lt;br&gt;(.md files)" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=12;" vertex="1" parent="1">
-      <mxGeometry x="905" y="290" width="80" height="100" as="geometry"/>
+      <mxGeometry x="905" y="320" width="80" height="100" as="geometry" />
     </mxCell>
     <mxCell id="t2" value="Toast: how many were filed, which notes are new and which were updated. Failures get their own warning." style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=12;fontColor=#666666;fontStyle=2;" vertex="1" parent="1">
-      <mxGeometry x="90" y="410" width="390" height="44" as="geometry"/>
+      <mxGeometry x="90" y="440" width="390" height="44" as="geometry" />
     </mxCell>
     <mxCell id="c1" value="notes  ·  notes git  ·  notes ollama pull  ·  editnote&lt;br&gt;list, show, search and edit, with tab completion" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d79b00;fontSize=12;" vertex="1" parent="1">
-      <mxGeometry x="620" y="534" width="360" height="66" as="geometry"/>
+      <mxGeometry x="620" y="564" width="360" height="66" as="geometry" />
     </mxCell>
     <mxCell id="t3" value="From any terminal. Word search is literal and safe with any symbols; -s finds things by what they mean." style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=12;fontColor=#666666;fontStyle=2;" vertex="1" parent="1">
-      <mxGeometry x="368" y="541" width="226" height="52" as="geometry"/>
+      <mxGeometry x="368" y="571" width="226" height="52" as="geometry" />
     </mxCell>
     <mxCell id="leg" value="Purple steps run on your local model (Ollama). Nothing leaves your machine." style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=12;fontColor=#9673a6;fontStyle=1;" vertex="1" parent="1">
-      <mxGeometry x="40" y="632" width="960" height="30" as="geometry"/>
+      <mxGeometry x="40" y="662" width="960" height="30" as="geometry" />
     </mxCell>
     <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#555555;strokeWidth=2;" edge="1" parent="1" source="a1" target="a2">
-      <mxGeometry relative="1" as="geometry"/>
+      <mxGeometry relative="1" as="geometry" />
     </mxCell>
     <mxCell id="e2" value="distilled" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#555555;strokeWidth=2;fontSize=11;labelBackgroundColor=#f5f9ff;" edge="1" parent="1" source="a2" target="a3">
-      <mxGeometry relative="1" as="geometry"/>
+      <mxGeometry relative="1" as="geometry" />
     </mxCell>
     <mxCell id="e3" value="Ollama down? the original text is saved as raw" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;dashed=1;strokeColor=#b85450;strokeWidth=1.5;fontSize=11;fontColor=#b85450;labelBackgroundColor=#f5f9ff;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.3;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="a2" target="a3">
       <mxGeometry relative="1" as="geometry">
         <Array as="points">
-          <mxPoint x="415" y="182"/>
-          <mxPoint x="643" y="182"/>
+          <mxPoint x="415" y="182" />
+          <mxPoint x="643" y="182" />
         </Array>
       </mxGeometry>
     </mxCell>
     <mxCell id="e4" value="later, on Win + Z" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#555555;strokeWidth=2;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.8;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="a3" target="b1">
       <mxGeometry relative="1" as="geometry">
         <Array as="points">
-          <mxPoint x="698" y="225"/>
-          <mxPoint x="165" y="225"/>
+          <mxPoint x="698" y="225" />
+          <mxPoint x="165" y="225" />
         </Array>
       </mxGeometry>
     </mxCell>
     <mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#555555;strokeWidth=2;" edge="1" parent="1" source="b1" target="b2">
-      <mxGeometry relative="1" as="geometry"/>
+      <mxGeometry relative="1" as="geometry" />
     </mxCell>
     <mxCell id="e6" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#555555;strokeWidth=2;" edge="1" parent="1" source="b2" target="b3">
-      <mxGeometry relative="1" as="geometry"/>
+      <mxGeometry relative="1" as="geometry" />
     </mxCell>
     <mxCell id="e7" value="yes" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#555555;strokeWidth=2;fontSize=11;labelBackgroundColor=#f5fbf3;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="b3" target="b4">
-      <mxGeometry relative="1" as="geometry"/>
+      <mxGeometry relative="1" as="geometry" />
     </mxCell>
     <mxCell id="e8" value="no" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#555555;strokeWidth=2;fontSize=11;labelBackgroundColor=#f5fbf3;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="b3" target="b5">
-      <mxGeometry relative="1" as="geometry"/>
+      <mxGeometry relative="1" as="geometry" />
     </mxCell>
     <mxCell id="e9" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#555555;strokeWidth=2;" edge="1" parent="1" source="b4" target="b6">
-      <mxGeometry relative="1" as="geometry"/>
+      <mxGeometry relative="1" as="geometry" />
     </mxCell>
     <mxCell id="e10" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#555555;strokeWidth=2;" edge="1" parent="1" source="b5" target="b6">
-      <mxGeometry relative="1" as="geometry"/>
+      <mxGeometry relative="1" as="geometry" />
     </mxCell>
     <mxCell id="e11" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#555555;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.903;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="b6" target="c1">
-      <mxGeometry relative="1" as="geometry"/>
+      <mxGeometry relative="1" as="geometry" />
     </mxCell>
     <mxCell id="c2" value="notes -s how do I undo a commit&lt;br&gt;search by meaning&lt;br&gt;(local embedding model)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=12;" vertex="1" parent="1">
-      <mxGeometry x="90" y="534" width="260" height="66" as="geometry"/>
+      <mxGeometry x="90" y="564" width="260" height="66" as="geometry" />
     </mxCell>
     <mxCell id="e12" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#555555;strokeWidth=2;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="b6" target="c2">
       <mxGeometry relative="1" as="geometry">
         <Array as="points">
-          <mxPoint x="945" y="486"/>
-          <mxPoint x="220" y="486"/>
+          <mxPoint x="945" y="516" />
+          <mxPoint x="220" y="516" />
+        </Array>
+      </mxGeometry>
+    </mxCell>
+    <mxCell id="a4" value="Topic box&lt;br&gt;AI suggests a topic:&lt;br&gt;keep it, change it or skip" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;strokeWidth=2;fontSize=12;" vertex="1" parent="1">
+      <mxGeometry x="790" y="62" width="180" height="80" as="geometry" />
+    </mxCell>
+    <mxCell id="e13" value="ask" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;startArrow=block;endArrow=block;strokeColor=#555555;strokeWidth=2;fontSize=11;labelBackgroundColor=#f5f9ff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="a3" target="a4">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+    <mxCell id="e14" value="you gave a topic? straight into that note (created if new), no guessing" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;strokeColor=#6c8ebf;strokeWidth=2;fontSize=11;fontStyle=1;fontColor=#3a5f94;labelBackgroundColor=#f5fbf3;exitX=0.85;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="b1" target="b6">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="218" y="268" />
+          <mxPoint x="945" y="268" />
         </Array>
       </mxGeometry>
     </mxCell>
