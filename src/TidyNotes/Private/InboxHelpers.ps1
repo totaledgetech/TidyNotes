@@ -48,13 +48,14 @@ function Read-TidyNotesInbox {
     if (-not (Test-Path -LiteralPath $Path)) { return @() }
     $text = [System.IO.File]::ReadAllText($Path)
 
-    $rx = [regex]'(?s)<!-- tn:begin (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) (distilled|raw) -->\r?\n(.*?)\r?\n<!-- tn:end -->\r?\n*'
+    $rx = [regex]'(?s)<!-- tn:begin (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) (distilled|raw)(?: topic="([^"\r\n]*)")? -->\r?\n(.*?)\r?\n<!-- tn:end -->\r?\n*'
     @($rx.Matches($text) | ForEach-Object {
         [pscustomobject]@{
             Block   = $_.Value
             Stamp   = $_.Groups[1].Value
             Status  = $_.Groups[2].Value
-            Content = $_.Groups[3].Value
+            Topic   = $_.Groups[3].Value
+            Content = $_.Groups[4].Value
         }
     })
 }
@@ -74,6 +75,27 @@ function Remove-TidyNotesInboxEntry {
         $index = $text.IndexOf($Block, [StringComparison]::Ordinal)
         if ($index -lt 0) { return $false }
         Write-TidyNotesFileAtomic -Path $Path -Text $text.Remove($index, $Block.Length)
+        $true
+    }
+}
+
+function Set-TidyNotesInboxTopic {
+    # Records the topic on an entry already in the inbox. Returns $false if the entry is no longer there.
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][string]$Block,
+        [Parameter(Mandatory)][string]$Topic
+    )
+    $safe = ConvertTo-TidyNotesSafeName $Topic
+    if (-not $safe) { return $false }
+    $new = ([regex]'\A(<!-- tn:begin \d{4}-\d{2}-\d{2} \d{2}:\d{2} (?:distilled|raw))(?: topic="[^"\r\n]*")?( -->)').Replace(
+        $Block, [System.Text.RegularExpressions.MatchEvaluator] { param($x) "$($x.Groups[1].Value) topic=`"$safe`"$($x.Groups[2].Value)" }, 1)
+
+    Invoke-TidyNotesInboxLock {
+        $text  = [System.IO.File]::ReadAllText($Path)
+        $index = $text.IndexOf($Block, [StringComparison]::Ordinal)
+        if ($index -lt 0) { return $false }
+        Write-TidyNotesFileAtomic -Path $Path -Text ($text.Remove($index, $Block.Length).Insert($index, $new))
         $true
     }
 }

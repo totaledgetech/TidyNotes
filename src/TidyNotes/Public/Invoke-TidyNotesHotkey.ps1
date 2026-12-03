@@ -33,7 +33,18 @@ function Invoke-TidyNotesHotkey {
         Send-TidyNotesToast -Text $progress -Id $id -Silent
 
         $result  = if ($Action -eq 'Capture') { Invoke-TidyNotesCapture } else { Invoke-TidyNotesTidy }
+        $topic = ''
+        if ($Action -eq 'Capture' -and $result.Entry -and (Get-TidyNotesConfig).AskTopic -eq 'on') {
+            # The text is already safe in the inbox; a problem with the window must not look like a failed capture.
+            try { $topic = Request-TidyNotesTopic -Capture $result }
+            catch {
+                Send-TidyNotesToast -Text 'Captured, without a topic', (Limit-TidyNotesToastText $_.Exception.Message) -Level Warning -Id $id
+                return
+            }
+        }
+
         $message = ConvertTo-TidyNotesToastMessage -Kind $Action -Result $result
+        if ($topic) { $message.Lines = @($message.Lines[0], (Limit-TidyNotesToastText "Topic: $topic")) }
         Send-TidyNotesToast -Text $message.Lines -Level $message.Level -Id $id
     }
     catch {
