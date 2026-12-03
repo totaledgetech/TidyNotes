@@ -1,10 +1,11 @@
 # TidyNotes
 
-A small personal knowledge engine for Windows. Copy text from anywhere (a long Reddit thread, a docs page, a terminal), press a hotkey, and a **local** language model boils it down to the durable parts. A second hotkey files those into your notes. Nothing leaves your machine.
+A small personal knowledge engine for Windows. Copy text from anywhere (a long Reddit thread, a docs page, a terminal), press a hotkey, and a **local** language model boils it down to the durable parts and suggests a topic, which you can keep or change. A second hotkey files those into your notes. Nothing leaves your machine.
 
-![How TidyNotes works: Win+; distills the clipboard into the inbox, Win+Z files it into your notes, and notes finds it again](assets/tidynotes-flow.drawio.png)
+![How TidyNotes works: Win+; distills the clipboard into the inbox and asks for the topic, Win+Z files it into your notes, and notes finds it again](assets/tidynotes-flow.drawio.png)
 
 - **Local and private.** Runs on [Ollama](https://ollama.com). Defaults to a 4B model (`gemma3:4b`) that works on a laptop; a bigger model is optional.
+- **You have the last word.** Each capture asks what it is about, with the AI's suggestion filled in; press Enter to accept it.
 - **Plain markdown.** Your notes are ordinary `.md` files you can read, edit and back up however you like.
 - **Search by meaning.** Ask in your own words (`notes -s how do I undo a commit`) and find the right section even when it shares no words with your question.
 - **Never loses text.** If the model or Ollama fails, your original text is kept and retried later.
@@ -78,7 +79,7 @@ A silent "Capturing…" / "Tidying…" toast appears at once and is replaced by 
 
 #### Choosing the topic
 
-After **Win + ;** a small window shows the topic the AI suggests. Your text is already saved in the inbox at that point, so nothing is lost whatever you do here.
+After **Win + ;** a small window shows the topic the AI suggests, ready to be typed over. Your text is already saved in the inbox at that point, so nothing is lost whatever you do here. The line under the field tells you whether the topic adds to an existing note or creates a new one.
 
 | You do | What happens at the next tidy |
 |---|---|
@@ -88,11 +89,15 @@ After **Win + ;** a small window shows the topic the AI suggests. Your text is a
 
 A topic you confirm or type is followed exactly: the model has no say in where the entry goes. This is the dependable way to file long material such as cheat sheets, where small models guess wrong most. If you would rather never be asked: `Set-TidyNotesConfig -Name AskTopic -Value off`. For scripts: `Invoke-TidyNotesCapture -Topic Docker`.
 
+- **The topic is the note's name.** Use the same one (`Docker`) for related captures and they collect in one note. Characters a file name cannot hold are removed.
+- **No suggestion?** If Ollama could not be reached, the text is saved as raw and the field starts empty. You can still type a topic.
+- **Answer before you tidy.** If you press **Win + Z** while a window is still open, that entry is filed without your topic and a warning tells you.
+
 #### Why two hotkeys?
 
 Capturing and filing are different jobs, so they are separate on purpose:
 
-- **Win + ;** is for the moment you find something worth keeping. It has to be instant and never interrupt what you are doing, so it uses a **small, fast-loading model** just to boil the text down and drop it in `inbox.md`. Press it as often as you like: every press adds another entry and nothing caps the number waiting (in testing, 20 presses at the same instant all landed intact). It is also safe to keep capturing while a tidy is running: those entries simply wait for the next one.
+- **Win + ;** is for the moment you find something worth keeping. It has to be quick, so it uses a **small, fast-loading model** just to boil the text down, drop it in `inbox.md` and suggest a topic; one press of **Enter** and you are back to what you were doing. Press it as often as you like: every press adds another entry and nothing caps the number waiting (in testing, 20 presses at the same instant all landed intact). It is also safe to keep capturing while a tidy is running: those entries simply wait for the next one.
 - **Win + Z** is for when you have a minute to spare. A model reads everything waiting in the inbox and decides where each piece belongs: an existing note, or a new one. It only runs when you ask, so it never gets in your way, and because nobody is waiting on it, it is the place to use a **bigger model** if you have one. You do not need one: in testing, several 4B models filed 96 to 100% of the samples correctly (see [Models](#models)).
 
 Each stage has its own model setting (`CaptureModel` and `TidyModel`), and `Test-TidyNotesModel` (see [Models](#models)) measures which model suits which job on your hardware. Using the same model for both is perfectly fine.
@@ -191,11 +196,10 @@ One title per note, written once when the note is created. New captures are appe
 
 ## How filing decides
 
-For each inbox entry the model proposes a note from your existing ones, and plain checks confirm it, because small models are not always reliable:
+An entry with a topic (see [Choosing the topic](#choosing-the-topic)) goes to the note of that name, and nothing below applies. For every other entry the model proposes a note from your existing ones, and plain checks confirm it, because small models are not always reliable:
 
 - the model's choice is accepted if the note is actually **mentioned** in the snippet (its name or a tag), or if the model rates the fit as clear **and** the snippet shares vocabulary with the note's description;
 - the model's own words are read too: small models often name the note they mean without choosing it (a suggested name like "PowerShell execution policy"), so a suggested name that contains an existing note's name as a whole word is filed into that note, as is a tag that names a note when the snippet also fits its description. This is what stops near-duplicates such as "Ollama Models" next to "Ollama";
-- an entry with a topic you gave skips all of this and goes to that note;
 - for long text, a word shared with a note's description is not counted as evidence, and if the suggested name is plainly what the text is about (it appears repeatedly) while the picked note is never named, it becomes a new note;
 - anything else becomes a **new note** rather than polluting an existing one;
 - a new note's one-line description is written from that first entry alone, in a separate request, so nothing from your other notes can leak into it;
@@ -208,7 +212,7 @@ If filing looks wrong, `notes` and `editnote` are your tools. Fixing it by hand 
 
 The model is a setting, with a separate choice for each stage (`CaptureModel` and `TidyModel`). **A small model is enough.** The default `gemma3:4b` does both jobs well, and a bigger one is an optional extra.
 
-Measured with `Test-TidyNotesModel` on one machine (an RTX 5090, thinking off, a single run, 5 capture samples and 24 filing samples, so differences of a few points are noise):
+Measured with `Test-TidyNotesModel` on one machine (an RTX 5090, thinking off, a single run, 5 capture samples and 24 filing samples, so differences of a few points are noise; two long cheat sheets have been added to the benchmark since):
 
 | Model | Size | Capture | Tidy | Speed per call |
 |---|---|---|---|---|
@@ -284,6 +288,8 @@ Keep a notes repository **private**: notes can contain things you would not want
 | `notes -s` says the model is not installed | Run `ollama pull nomic-embed-text` (the installer normally does this). |
 | `notes -s` results look out of date | Run `Update-TidyNotesIndex -Force` to rebuild the search index. |
 | Toast says "The model gave no usable answer" | A thinking model ran out of room reasoning. Thinking is off by default; if you turned it on, set it back with `Set-TidyNotesConfig -Name TidyThinking -Value off` (or `CaptureThinking`). |
+| The topic window opens behind other windows, or you cannot type in it straight away | Reload the hotkey script (right-click the AutoHotkey tray icon, **Reload Script**), which is needed once after updating TidyNotes. Clicking **TidyNotes - Topic** on the taskbar also brings it forward. |
+| Toast says "Captured, without a topic" | Your text is safely in the inbox (or was already filed); only the topic was not recorded. The toast gives the reason. |
 | Nothing happens on the hotkey | Check that the AutoHotkey icon is in the tray. Run `.\install.ps1` to start it and recreate the logon shortcut. |
 | No toasts | `Install-Module BurntToast -Scope CurrentUser`, or run the installer. |
 | A note went to the wrong place | Move the section by hand with `editnote`. Tidy only appends, so nothing else is affected. |
@@ -298,7 +304,7 @@ install.ps1           installer (works from Windows PowerShell 5.1 or 7)
 hotkeys\              TidyNotes.ahk and the two scripts it runs
 src\TidyNotes\        the PowerShell module
   Public\             commands: notes, editnote, Invoke-TidyNotesCapture, Invoke-TidyNotesTidy, ...
-  Private\            internals: Ollama client, inbox, filing, embeddings and search, toasts, installer helpers
+  Private\            internals: Ollama client, inbox, topic window, filing, embeddings and search, toasts, installer helpers
 assets\               toast icon and the README diagram (editable in draw.io)
 tests\                Pester tests
 .github\workflows\    runs the tests on GitHub
