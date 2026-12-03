@@ -85,10 +85,12 @@ function ConvertFrom-TidyNotesCaptureAnswer {
 
     $heading = $null
     $body    = $text
-    if ($text -match '(?is)\A\s*HEADING:[ \t]*([^\n]*)\n?(.*)\z') {
+    if ($text -match '(?is)\A(?:\s*(?:[-*>#]+[ \t]+|\*\*))*\s*HEADING\**[ \t]*:\**[ \t]*([^\n]*)\n?(.*)\z') {
         $heading = $Matches[1]
         $body    = $Matches[2]
     }
+
+    $body = $body -replace '(?m)^[ \t]*[-*][ \t]*$\n?', ''     # empty bullets
 
     # Small models sometimes echo a placeholder from the instructions instead of an empty line.
     $body = $body -replace '(?i)\A\s*<\s*blank line\s*>[ \t]*\n?', ''
@@ -178,13 +180,16 @@ function Add-TidyNotesInboxEntry {
     param(
         [Parameter(Mandatory)][string]$Path,
         [Parameter(Mandatory)][ValidateSet('distilled', 'raw')][string]$Status,
-        [Parameter(Mandatory)][string]$Content
+        [Parameter(Mandatory)][string]$Content,
+        [string]$Topic
     )
 
     # Content must never be able to forge or close an entry marker.
     $safe  = $Content -replace '<!--\s*tn:', '<!-- tn :'
     $stamp = Get-Date -Format 'yyyy-MM-dd HH:mm'
-    $entry = "<!-- tn:begin $stamp $Status -->`n$safe`n<!-- tn:end -->`n`n"
+    $safeTopic = ConvertTo-TidyNotesSafeName $Topic     # strips quotes and >, so the marker cannot be broken
+    $attribute = if ($safeTopic) { " topic=`"$safeTopic`"" } else { '' }
+    $entry = "<!-- tn:begin $stamp $Status$attribute -->`n$safe`n<!-- tn:end -->`n`n"
 
     # Hold the inbox lock so tidy cannot rewrite the file between our write and its own.
     # Retry briefly in case another process (an editor, a sync client) has the file open.
@@ -192,7 +197,7 @@ function Add-TidyNotesInboxEntry {
         for ($attempt = 1; $attempt -le 5; $attempt++) {
             try {
                 [System.IO.File]::AppendAllText($Path, $entry, [System.Text.UTF8Encoding]::new($false))
-                return
+                return $entry
             }
             catch [System.IO.IOException] {
                 if ($attempt -eq 5) { throw }

@@ -29,6 +29,8 @@ function Set-TidyNotesConfig {
         throw "$Name must be 'auto' or 'off'."
     }
 
+    if ($Name -eq 'AskTopic' -and $Value -notin 'on', 'off') { throw "AskTopic must be 'on' or 'off'." }
+
     $configPath = Get-TidyNotesConfigPath
     $user = @{}
     if (Test-Path -LiteralPath $configPath) {

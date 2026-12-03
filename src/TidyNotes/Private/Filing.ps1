@@ -95,13 +95,10 @@ function Test-TidyNotesNoteMentioned {
         [Parameter(Mandatory)][string]$Text
     )
 
-    $words = @{}
-    foreach ($m in [regex]::Matches($Text.ToLowerInvariant(), '[a-z0-9]+')) { $words[$m.Value] = $true }
-
-    foreach ($m in [regex]::Matches($Note.Name.ToLowerInvariant(), '[a-z0-9]{3,}')) { if ($words[$m.Value]) { return $true } }
-    foreach ($t in $Note.Tags) {
-        $tag = ([string]$t).ToLowerInvariant()
-        if ($tag.Length -ge 2 -and $words[$tag]) { return $true }
+    $words = ' ' + (($Text.ToLowerInvariant() -replace '[^a-z0-9]+', ' ').Trim()) + ' '
+    foreach ($phrase in @($Note.Name) + @($Note.Tags)) {
+        $p = (([string]$phrase).ToLowerInvariant() -replace '[^a-z0-9]+', ' ').Trim()
+        if ($p.Length -ge 2 -and $words.Contains(" $p ")) { return $true }
     }
     $false
 }
@@ -146,6 +143,41 @@ function Find-TidyNotesNoteNamedIn {
         if ($name.Length -ge 2 -and $words.Contains(" $name ")) { [pscustomobject]@{ Note = $note; Length = $name.Length } }
     }
     ($hits | Sort-Object Length -Descending | Select-Object -First 1).Note
+}
+
+function Get-TidyNotesTopicDecision {
+    # The user named the topic: that note, created if it does not exist. Returns $null for an unusable name.
+    param(
+        [Parameter(Mandatory)][string]$Topic,
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Index,
+        [Parameter(Mandatory)][string]$NotesDir
+    )
+    $name = ConvertTo-TidyNotesSafeName $Topic
+    if (-not $name) { return $null }
+    $note = $Index | Where-Object { $_.Name -eq $name } | Select-Object -First 1
+    if ($note) {
+        return [pscustomobject]@{ Name = $note.Name; Path = $note.Path; IsNew = $false; Description = $note.Description; Tags = @() }
+    }
+    [pscustomobject]@{
+        Name = $name; Path = [System.IO.Path]::Combine($NotesDir, "$name.md"); IsNew = $true
+        Description = ''; Tags = @(ConvertTo-TidyNotesTagList @($name))
+    }
+}
+
+function Test-TidyNotesSubjectElsewhere {
+    <#
+    True when the name the model suggested is plainly what the text is about (it appears three times or
+    more) while the note the model picked is never named in it: a long Docker guide "clearly" filed into
+    DrawIO while the model itself suggested "Docker".
+    #>
+    param([Parameter(Mandatory)]$Note, [AllowEmptyString()][AllowNull()][string]$NewName, [Parameter(Mandatory)][string]$Text)
+
+    $name = ConvertTo-TidyNotesSafeName $NewName
+    if (-not $name) { return $false }
+    $one = [pscustomobject]@{ Name = $name }
+    if ((Find-TidyNotesNoteNamedIn -Index @($Note) -Text $name) -or (Find-TidyNotesNoteNamedIn -Index @($one) -Text $Note.Name)) { return $false }
+    if (Find-TidyNotesNoteNamedIn -Index @($Note) -Text $Text) { return $false }
+    [regex]::Matches($Text, "(?i)(?<![a-z0-9])$([regex]::Escape($name))(?![a-z0-9])").Count -ge 3
 }
 
 function Get-TidyNotesFilingDecision {
@@ -206,19 +238,28 @@ function Get-TidyNotesFilingDecision {
     $target = ([string]$answer['target']).Trim()
     $fit    = ([string]$answer['fit']).Trim()
     $match  = $null
+    # Long text shares some ordinary word with almost any description, so there that is no evidence at all.
+    $long      = $snippet.Length -gt 600
+    $elsewhere = $false
+    $rejected  = $null
     if ($target -and $target -ne 'NEW') {
         $chosen = $Index | Where-Object { $_.Name -eq $target } | Select-Object -First 1
-        if ($chosen -and (
-                -not $fit -or
-                (Test-TidyNotesNoteMentioned -Note $chosen -Text $snippet) -or
-                ($fit -eq 'clearly' -and (Test-TidyNotesNoteVocabularyOverlap -Note $chosen -Text $snippet)))) {
-            $match = $chosen
+        if ($chosen) {
+            $elsewhere = Test-TidyNotesSubjectElsewhere -Note $chosen -NewName $answer['newName'] -Text $snippet
+            if (-not $elsewhere -and (
+                    -not $fit -or
+                    (Test-TidyNotesNoteMentioned -Note $chosen -Text $snippet) -or
+                    (-not $long -and $fit -eq 'clearly' -and (Test-TidyNotesNoteVocabularyOverlap -Note $chosen -Text $snippet)))) {
+                $match = $chosen
+            }
+            elseif ($long) { $rejected = $chosen.Name }
         }
     }
 
     # Otherwise a new name: model suggestion, else the heading, else a catch-all.
     if (-not $match) {
         $name = ConvertTo-TidyNotesSafeName $answer['newName']
+        if ($name -and $name -eq $rejected) { $name = $null }     # not back in through the side door
         if (-not $name) { $name = ConvertTo-TidyNotesSafeName $Fragment.Heading }
         if (-not $name) { $name = 'Unsorted' }
         $match = $Index | Where-Object { $_.Name -eq $name } | Select-Object -First 1   # already exists?
@@ -234,7 +275,7 @@ function Get-TidyNotesFilingDecision {
         }
         # Tags are looser labels than a name (a small model once tagged a registry tip "powershell"), so
         # a tag only counts when the snippet also shares vocabulary with that note.
-        if (-not $match) {
+        if (-not $match -and -not $elsewhere -and -not $long) {
             foreach ($tag in @($answer['tags'])) {
                 $candidate = Find-TidyNotesNoteNamedIn -Index $Index -Text ([string]$tag)
                 if ($candidate -and ((Test-TidyNotesNoteMentioned -Note $candidate -Text $snippet) -or

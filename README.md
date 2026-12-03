@@ -71,10 +71,22 @@ TidyNotes captures **text** only. If the clipboard holds just a picture (for exa
 
 | Keys | What happens |
 |---|---|
-| **Win + ;** | Distills the clipboard and adds it to your inbox. The toast shows the heading it chose. |
+| **Win + ;** | Distills the clipboard, adds it to your inbox, and asks what it is about (see [Choosing the topic](#choosing-the-topic)). |
 | **Win + Z** | Files every inbox entry into a note. The toast shows what is new and what was updated. |
 
 A silent "Capturing…" / "Tidying…" toast appears at once and is replaced by the result. Problems get their own toast: Ollama not running, a model not installed, or entries that failed and stayed in the inbox.
+
+#### Choosing the topic
+
+After **Win + ;** a small window shows the topic the AI suggests. Your text is already saved in the inbox at that point, so nothing is lost whatever you do here.
+
+| You do | What happens at the next tidy |
+|---|---|
+| Press **Enter** (keep the suggestion) | The entry goes into the note of that name, created if it does not exist |
+| Type or pick another topic | The same, with your topic. The list offers your existing notes |
+| **Let AI decide**, press **Esc**, or clear the box | Tidy chooses the note itself |
+
+A topic you confirm or type is followed exactly: the model has no say in where the entry goes. This is the dependable way to file long material such as cheat sheets, where small models guess wrong most. If you would rather never be asked: `Set-TidyNotesConfig -Name AskTopic -Value off`. For scripts: `Invoke-TidyNotesCapture -Topic Docker`.
 
 #### Why two hotkeys?
 
@@ -183,6 +195,8 @@ For each inbox entry the model proposes a note from your existing ones, and plai
 
 - the model's choice is accepted if the note is actually **mentioned** in the snippet (its name or a tag), or if the model rates the fit as clear **and** the snippet shares vocabulary with the note's description;
 - the model's own words are read too: small models often name the note they mean without choosing it (a suggested name like "PowerShell execution policy"), so a suggested name that contains an existing note's name as a whole word is filed into that note, as is a tag that names a note when the snippet also fits its description. This is what stops near-duplicates such as "Ollama Models" next to "Ollama";
+- an entry with a topic you gave skips all of this and goes to that note;
+- for long text, a word shared with a note's description is not counted as evidence, and if the suggested name is plainly what the text is about (it appears repeatedly) while the picked note is never named, it becomes a new note;
 - anything else becomes a **new note** rather than polluting an existing one;
 - a new note's one-line description is written from that first entry alone, in a separate request, so nothing from your other notes can leak into it;
 - note names are sanitized, matched case-insensitively against what exists, and filing the same content twice is detected and skipped;
@@ -223,7 +237,7 @@ Test-TidyNotesModel -Model qwen3.8:27b -Thinking Auto, Off   # does thinking hel
 ```
 
 - **Capture** is scored on messy samples (a Reddit thread, a script with chatter, a JSON config, a short tip, a long thread): the commands and facts must survive, the usernames and chatter must go, and the result must be well formed.
-- **Tidy** is scored on whether the real filing logic puts 24 snippets in the right note. A wrong answer is either a **Duplicate** (a new note although one existed) or **Misfiled** (the wrong note).
+- **Tidy** is scored on whether the real filing logic puts 26 snippets (including long cheat sheets) in the right note. A wrong answer is either a **Duplicate** (a new note although one existed) or **Misfiled** (the wrong note).
 - The report shows score, time per call, load time and size, then recommends the **fastest model that reaches the quality bar** (90% for capture, 95% for tidy, since a wrong filing costs more than a second of waiting). Use `-PassThru` to get the results as objects, including exactly which checks failed.
 - **Thinking models** (for example qwen3 and gemma4) reason before they answer, which can make each call several times slower. `-Thinking Auto, Off` tests both ways so you can see whether the reasoning is worth the time, and the `CaptureThinking` / `TidyThinking` settings turn it off for a stage.
 
@@ -243,6 +257,7 @@ Stored in `%APPDATA%\TidyNotes\config.json`; change them with `Set-TidyNotesConf
 | `CaptureThinking` | `off` | `off` switches thinking off for models that think: much faster, and safe, because a small thinking model can overthink until it runs out of room and return nothing. `auto` lets the model think. |
 | `TidyThinking` | `off` | The same for tidy. Thinking can help a little on large models, so measure with `Test-TidyNotesModel -Thinking Auto, Off` before turning it on. |
 | `EmbeddingModel` | `nomic-embed-text` | Model for search by meaning (`notes -s`, short for `-Semantic`) |
+| `AskTopic` | `on` | `on` shows the topic window after **Win + ;**, `off` never asks |
 | `Editor` | `nvim` | Used by `editnote` (falls back to `$env:EDITOR`, then notepad) |
 
 ## Your notes and git

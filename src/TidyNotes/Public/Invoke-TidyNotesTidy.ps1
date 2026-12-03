@@ -56,6 +56,7 @@ function Invoke-TidyNotesTidy {
 
     foreach ($entry in $entries) {
         try {
+            $decision = $null
             # 1. Get a heading and a body. Distilled entries already have them; raw ones need distilling.
             if ($entry.Status -eq 'distilled' -and $entry.Content -match '(?s)\A##[ \t]+([^\r\n]+)\r?\n+(.+)\z') {
                 $fragment = [pscustomobject]@{ Heading = $Matches[1].Trim(); Body = $Matches[2].Trim() }
@@ -65,7 +66,8 @@ function Invoke-TidyNotesTidy {
             }
 
             # 2. Decide where it goes.
-            $decision = Get-TidyNotesFilingDecision -Fragment $fragment -Index $index -NotesDir $config.NotesDir
+            $decision = if ($entry.Topic) { Get-TidyNotesTopicDecision -Topic $entry.Topic -Index $index -NotesDir $config.NotesDir }
+            if (-not $decision) { $decision = Get-TidyNotesFilingDecision -Fragment $fragment -Index $index -NotesDir $config.NotesDir }
 
             # 3. Write it.
             $outcome = 'Appended'

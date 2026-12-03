@@ -18,7 +18,9 @@ function Invoke-TidyNotesCapture {
     [CmdletBinding()]
     param(
         [string]$Text,
-        [switch]$NoDistill
+        [switch]$NoDistill,
+        # What the text is about. Tidy files the entry into the note of this name, without asking the model.
+        [string]$Topic
     )
 
     $config = Initialize-TidyNotes
@@ -35,6 +37,7 @@ function Invoke-TidyNotesCapture {
         Chunks    = 0
         Length    = $text.Length
         InboxPath = $config.InboxPath
+        Entry     = $null     # the exact text added to the inbox
     }
 
     if (-not $text) {
@@ -44,7 +47,7 @@ function Invoke-TidyNotesCapture {
 
     $saveRaw = {
         param($reason, $errorId)
-        Add-TidyNotesInboxEntry -Path $config.InboxPath -Status raw -Content $text
+        $result.Entry   = Add-TidyNotesInboxEntry -Path $config.InboxPath -Status raw -Content $text -Topic $Topic
         $result.Status  = 'Raw'
         $result.Reason  = $reason
         $result.ErrorId = $errorId
@@ -60,7 +63,7 @@ function Invoke-TidyNotesCapture {
         return & $saveRaw $_.Exception.Message $_.FullyQualifiedErrorId
     }
 
-    Add-TidyNotesInboxEntry -Path $config.InboxPath -Status distilled `
+    $result.Entry = Add-TidyNotesInboxEntry -Path $config.InboxPath -Status distilled -Topic $Topic `
         -Content "## $($fragment.Heading)`n`n$($fragment.Body)"
     $result.Status  = 'Distilled'
     $result.Heading = $fragment.Heading
