@@ -21,11 +21,36 @@ function Resolve-TidyNotesNote {
     $null
 }
 
+function Get-TidyNotesRegisteredPath {
+    # The PATH as Windows has it now, which can be newer than the one this window started with.
+    $values = foreach ($scope in 'Machine', 'User') { [Environment]::GetEnvironmentVariable('Path', $scope) }
+    @(($values -join ';') -split ';' | Where-Object { $_ })
+}
+
+function Find-TidyNotesProgram {
+    <#
+    Returns the command for a program, or $null. A program installed after this window (or the one it was
+    started from) opened is not on its PATH yet, so before giving up the missing folders are added.
+    Nothing already on the PATH is removed or reordered.
+    #>
+    param([Parameter(Mandatory)][string]$Name)
+
+    $find = { Get-Command $Name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1 }
+    $command = & $find
+    if ($command) { return $command }
+
+    $have    = @($env:Path -split ';' | ForEach-Object { $_.TrimEnd('\') })
+    $missing = @(Get-TidyNotesRegisteredPath | Where-Object { $_.TrimEnd('\') -notin $have })
+    if ($missing.Count -eq 0) { return $null }
+    $env:Path = (@($env:Path.TrimEnd(';')) + $missing) -join ';'
+    & $find
+}
+
 function Resolve-TidyNotesEditor {
     # The configured editor if it is installed, else $env:EDITOR, else notepad. Returns a command path.
     $candidates = @((Get-TidyNotesConfig).Editor, $env:EDITOR, 'notepad') | Where-Object { $_ }
     foreach ($candidate in $candidates) {
-        $command = Get-Command $candidate -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        $command = Find-TidyNotesProgram -Name $candidate
         if ($command) { return $command.Source }
     }
     $null

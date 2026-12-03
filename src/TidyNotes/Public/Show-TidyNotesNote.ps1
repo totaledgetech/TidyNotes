@@ -16,7 +16,7 @@ function Show-TidyNotesNote {
         return
     }
 
-    $glow = Get-Command glow -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    $glow = Find-TidyNotesProgram -Name glow
     if ($glow) {
         & $glow.Source $note.Path
     }
