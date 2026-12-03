@@ -33,6 +33,8 @@ The installer asks where your notes should live, then:
 4. adds one block to your PowerShell profile (`notes`, `editnote`, tab completion)
 5. starts the hotkeys now and at every logon
 
+On a new computer the install can take several minutes, mostly downloading (Ollama and the models are several GB). Each slow step says **please wait**; the screen may sit still while it works.
+
 It is safe to run again, and nothing is changed that is already right.
 
 ### Open the right PowerShell
@@ -59,7 +61,7 @@ If you are already in a Windows PowerShell window, type `pwsh` and press Enter. 
 
 So pick a permanent place for the program folder before installing (not `Downloads` or a temporary folder).
 
-**Downloaded as a ZIP instead of cloning?** Windows marks downloaded files as coming from the internet, which can stop PowerShell 7 from loading them. After unzipping, clear the mark before installing (run this inside the unzipped folder):
+**Downloaded as a ZIP instead of cloning?** Windows marks downloaded files as coming from the internet, and PowerShell 7 will not load them. The installer notices and asks to unblock TidyNotes' own files (`-Yes` agrees for you). To do it by hand, run this inside the unzipped folder, then open a new PowerShell 7 window:
 
 ```powershell
 Get-ChildItem -Recurse | Unblock-File
@@ -325,6 +327,7 @@ Keep a notes repository **private**: notes can contain things you would not want
 | The topic window opens behind other windows, or you cannot type in it straight away | Reload the hotkey script (right-click the AutoHotkey tray icon, **Reload Script**), which is needed once after updating TidyNotes. Clicking **TidyNotes - Topic** on the taskbar also brings it forward. |
 | Toast says "Captured, without a topic" | Your text is safely in the inbox (or was already filed); only the topic was not recorded. The toast gives the reason. |
 | `notes` is "not recognized as the name of a cmdlet" | You are probably in Windows PowerShell 5.1. Type `pwsh`, or open **PowerShell 7** from the Start menu. Already in PowerShell 7? Open a new window, and if it persists run `.\install.ps1` again. |
+| PowerShell 7 shows "TidyNotes.psm1 is not digitally signed" | The files are still marked as downloaded (ZIP download). Run `.\install.ps1` again and agree to unblock, or `Get-ChildItem <program folder> -Recurse \| Unblock-File`, then open a new window. |
 | Nothing happens on the hotkey | Check that the AutoHotkey icon is in the tray. Run `.\install.ps1` to start it and recreate the logon shortcut. |
 | No toasts | `Install-Module BurntToast -Scope CurrentUser`, or run the installer. |
 | A note went to the wrong place | Move the section by hand with `editnote`. Tidy only appends, so nothing else is affected. |

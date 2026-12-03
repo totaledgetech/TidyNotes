@@ -5,6 +5,7 @@ function Install-TidyNotes {
     .DESCRIPTION
         1. Installs what is missing (Ollama, AutoHotkey, glow, BurntToast; optionally Neovim) with winget.
         2. Chooses and creates your notes folder and saves it in the config.
+           (If TidyNotes was downloaded as a ZIP, it also offers to unblock its own files.)
         3. Starts Ollama and pulls the configured models, plus the small embedding model used for search by meaning.
         4. Adds one block to your PowerShell profile that imports the module (notes, editnote, tab completion).
         5. Starts the hotkeys now and at every logon (Win+; captures, Win+Z tidies).
@@ -46,6 +47,9 @@ function Install-TidyNotes {
     if (-not $StartupDir)  { $StartupDir  = [Environment]::GetFolderPath('Startup') }
 
     Write-Host "`nTidyNotes setup" -ForegroundColor Cyan
+    if (-not $WhatIfPreference -and -not ($SkipDependencies -and $SkipModels)) {
+        Write-Host 'On a new computer this can take several minutes, mostly downloading. The screen may sit still: please wait.' -ForegroundColor DarkGray
+    }
 
     # 1. Dependencies -------------------------------------------------------------------------
     # Needed = a failure here is an error; otherwise it is only a warning (glow and Neovim are conveniences).
@@ -66,6 +70,7 @@ function Install-TidyNotes {
         if (-not $PSCmdlet.ShouldProcess($dep.Id, 'Install with winget')) { & $report $label 'WhatIf' "would install $($dep.Id)"; continue }
 
         try {
+            Write-TidyNotesStep 'Working' "Installing $label with winget, please wait..."
             Install-TidyNotesDependency -Id $dep.Id
             Update-TidyNotesSessionPath
             $found = Test-TidyNotesDependency -Name $dep.Name
@@ -79,7 +84,7 @@ function Install-TidyNotes {
         if (Test-TidyNotesDependency -Name BurntToast) { & $report 'BurntToast' 'OK' 'found' }
         elseif (-not $PSCmdlet.ShouldProcess('BurntToast', 'Install PowerShell module')) { & $report 'BurntToast' 'WhatIf' 'would install the module' }
         else {
-            try { Install-TidyNotesBurntToast; & $report 'BurntToast' 'OK' 'installed' }
+            try { Write-TidyNotesStep 'Working' 'Installing BurntToast (notifications), please wait...'; Install-TidyNotesBurntToast; & $report 'BurntToast' 'OK' 'installed' }
             catch { & $report 'BurntToast' 'Warning' "could not install ($($_.Exception.Message)). Notifications will be skipped." }
         }
     }
@@ -132,6 +137,7 @@ function Install-TidyNotes {
     elseif (-not $PSCmdlet.ShouldProcess('Ollama', 'Start the server and pull missing models')) { & $report 'Models' 'WhatIf' 'would check Ollama and pull the models' }
     elseif (-not (Test-TidyNotesDependency -Name Ollama)) { & $report 'Models' 'Failed' 'Ollama is not installed, so no models were pulled.' }
     else {
+        Write-TidyNotesStep 'Working' 'Checking that Ollama is running, please wait (up to a minute)...'
         if (-not (Wait-TidyNotesOllama -TimeoutSec 5)) {
             Start-TidyNotesOllamaServer
             $up = Wait-TidyNotesOllama -TimeoutSec 45
@@ -142,7 +148,7 @@ function Install-TidyNotes {
         else {
             & $report 'Ollama' 'OK' 'running'
             foreach ($model in @((Test-TidyNotesOllama).Missing)) {
-                Write-Host "      pulling $model (this can take a while)..." -ForegroundColor DarkGray
+                Write-Host "      downloading model $model, several GB, please wait..." -ForegroundColor DarkGray
                 if ((Invoke-OllamaCli -Arguments @('pull', $model)) -eq 0) { & $report "Model $model" 'OK' 'pulled' }
                 else { & $report "Model $model" 'Failed' "ollama pull $model failed. Run it yourself and try again." }
             }
@@ -154,9 +160,31 @@ function Install-TidyNotes {
             $have  = @(Get-TidyNotesInstalledModel | Where-Object { $_.Name -eq $embed -or $_.Name -eq "${embed}:latest" })
             if ($have.Count -gt 0) { & $report "Model $embed" 'OK' 'found (search by meaning)' }
             else {
-                Write-Host "      pulling $embed for search by meaning (small)..." -ForegroundColor DarkGray
+                Write-Host "      downloading model $embed for search by meaning (small), please wait..." -ForegroundColor DarkGray
                 if ((Invoke-OllamaCli -Arguments @('pull', $embed)) -eq 0) { & $report "Model $embed" 'OK' 'pulled (search by meaning)' }
                 else { & $report "Model $embed" 'Warning' "ollama pull $embed failed, so notes -s will not work yet. Run it yourself later." }
+            }
+        }
+    }
+
+    # Downloaded as a ZIP? --------------------------------------------------------------------
+    # The installer itself may run with the policy bypassed, but a new PowerShell 7 window will not load marked files.
+    $blocked = @(Get-TidyNotesBlockedFile -Root $repoRoot)
+    if ($blocked.Count -gt 0) {
+        $fix = "Get-ChildItem '$($repoRoot -replace "'", "''")' -Recurse | Unblock-File"
+        if (-not $PSCmdlet.ShouldProcess("$($blocked.Count) TidyNotes files in $repoRoot", 'Unblock downloaded files')) {
+            & $report 'Downloaded files' 'WhatIf' "would unblock $($blocked.Count) files"
+        }
+        else {
+            $agreed = $true
+            if (-not $Yes -and [Environment]::UserInteractive) {
+                Write-Host "`nWindows marked $($blocked.Count) TidyNotes files as downloaded from the internet. PowerShell 7 will not load them until they are unblocked." -ForegroundColor Yellow
+                $agreed = (Read-Host 'Unblock them now? Say yes only if you trust where you downloaded TidyNotes from [Y/n]') -notmatch '^\s*n'
+            }
+            if (-not $agreed) { & $report 'Downloaded files' 'Warning' "left blocked, so notes will not load. To unblock later: $fix" }
+            else {
+                try { $blocked | ForEach-Object { Unblock-File -LiteralPath $_ -ErrorAction Stop }; & $report 'Downloaded files' 'OK' "unblocked $($blocked.Count) files" }
+                catch { & $report 'Downloaded files' 'Failed' "could not unblock ($($_.Exception.Message)). Run: $fix" }
             }
         }
     }

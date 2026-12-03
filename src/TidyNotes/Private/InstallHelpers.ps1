@@ -17,6 +17,23 @@ function Write-TidyNotesStep {
     Write-Host "$mark $Text" -ForegroundColor $color
 }
 
+function Get-TidyNotesBlockedFile {
+    # TidyNotes' own scripts that Windows has marked as downloaded from the internet (a ZIP download). PowerShell 7
+    # refuses to load those from a profile. Only the program's files are looked at, nothing else in the folder.
+    param([Parameter(Mandatory)][string]$Root)
+
+    $files = @(
+        foreach ($dir in 'src', 'hotkeys') {
+            $path = Join-Path $Root $dir
+            if (Test-Path -LiteralPath $path) { Get-ChildItem -LiteralPath $path -Recurse -File }
+        }
+        $installer = Join-Path $Root 'install.ps1'
+        if (Test-Path -LiteralPath $installer) { Get-Item -LiteralPath $installer }
+    )
+    @($files | Where-Object { $_.Extension -in '.ps1', '.psm1', '.psd1', '.ahk' -and
+        (Get-Item -LiteralPath $_.FullName -Stream Zone.Identifier -ErrorAction SilentlyContinue) } | ForEach-Object { $_.FullName })
+}
+
 function Update-TidyNotesSessionPath {
     # A program installed a moment ago is not on this session's PATH yet: reload it.
     $machine = [Environment]::GetEnvironmentVariable('Path', 'Machine')
