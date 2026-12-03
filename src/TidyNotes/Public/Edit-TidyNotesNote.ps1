@@ -8,7 +8,7 @@ function Edit-TidyNotesNote {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory, Position = 0)][string]$Name,
-        # Open at this line, in editors that support it (nvim, vim, nano, micro, VS Code, Notepad++).
+        # Open at this line, in editors that support it (nvim, vim, nano, micro, edit, VS Code, Notepad++).
         [int]$Line = 0
     )
 
@@ -23,7 +23,7 @@ function Edit-TidyNotesNote {
     $editor = Resolve-TidyNotesEditor
     if (-not $editor) {
         $PSCmdlet.WriteError([System.Management.Automation.ErrorRecord]::new(
-            [System.InvalidOperationException]::new('No editor found. Set one with: Set-TidyNotesConfig -Name Editor -Value <program>'),
+            [System.InvalidOperationException]::new('No editor found. Install one (for example: winget install Microsoft.Edit), or choose one you have with: Set-TidyNotesConfig -Name Editor -Value <program>'),
             'TidyNotesNoEditor', 'ObjectNotFound', $null))
         return
     }

@@ -47,8 +47,9 @@ function Find-TidyNotesProgram {
 }
 
 function Resolve-TidyNotesEditor {
-    # The configured editor if it is installed, else $env:EDITOR, else notepad. Returns a command path.
-    $candidates = @((Get-TidyNotesConfig).Editor, $env:EDITOR, 'notepad') | Where-Object { $_ }
+    # The configured editor if it is installed, else $env:EDITOR, else notepad, else edit (Microsoft's terminal
+    # editor; some systems, such as Windows Sandbox, have it but no notepad). Returns a command path.
+    $candidates = @((Get-TidyNotesConfig).Editor, $env:EDITOR, 'notepad', 'edit') | Where-Object { $_ }
     foreach ($candidate in $candidates) {
         $command = Find-TidyNotesProgram -Name $candidate
         if ($command) { return $command.Source }
@@ -64,6 +65,7 @@ function Get-TidyNotesEditorArgument {
         '^(nvim|vim|vi|gvim|nano|micro)$' { return "+$Line", $Path }
         '^(code|code-insiders|cursor)$'   { return '-g', "${Path}:$Line" }
         '^notepad\+\+$'                   { return "-n$Line", $Path }
+        '^edit$'                          { return "${Path}:$Line" }
         default                            { return $Path }
     }
 }
