@@ -151,11 +151,12 @@ notes ollama pull        # search every note for a phrase, with highlighting
 notes -Tag ai            # notes with a tag
 notes 'a.*b' -Regex      # regular-expression search
 editnote git             # open a note in your editor
+editnote git -s undo     # edit just one section (see below)
 notes -s undo a commit   # search by meaning (see below)
 notes -r 1               # read the full section of search result 1
 ```
 
-Tab completion works for note names. Searches are literal and case-insensitive, so apostrophes and symbols are safe.
+Tab completion works for note names, and for section names with `editnote -s`. Searches are literal and case-insensitive, so apostrophes and symbols are safe.
 
 ### Search by meaning
 
@@ -208,6 +209,38 @@ For scripts, `Show-TidyNotesSection` does the same, and accepts a piped result:
 Search-TidyNotesNote -s 'undo a commit' | Select-Object -First 1 | Show-TidyNotesSection
 ```
 
+### Editing one section
+
+To add, fix or remove something in one section without scrolling through the whole note:
+
+```powershell
+editnote git -s 'Undo a commit'
+editnote git -s undo              # the start of a name is enough
+editnote git -s <Tab>             # cycle through the note's sections (Ctrl + Space shows a menu)
+```
+
+> In `editnote`, `-s` is short for `-Section`. In `notes`, `-s` means search by meaning (`-Semantic`).
+
+1. The section, including its subsections, opens in a temporary draft in your editor.
+2. Make your changes, then **save and close** the draft.
+3. Press **Enter** in the terminal. The draft replaces the section, and the rest of the note is left alone.
+
+This works in any editor, including Notepad.
+
+| You | What happens |
+|---|---|
+| Name a section that does not exist | The draft starts with that `##` heading. The section is added at the end of the note only if you write something under it. |
+| Type a name that matches several sections | They are listed and you pick one by number. |
+| Change nothing | You are asked once more, in case you had not saved. Press Enter again to cancel. |
+| Empty the draft | You are asked before the section is deleted. |
+| Remove the heading line | You are warned that the text would join the section above, and asked whether to save. |
+
+- **Which headings:** `##` and deeper. To change the title or the text above the first section, open the whole note with `editnote git`.
+- **Check the name:** a mistyped name starts a new section. The terminal says so before the draft opens.
+- **Changes made meanwhile:** if tidy adds to the note while you are editing, its addition is kept. If the section you are editing changed, nothing is overwritten.
+- **Your draft is not lost:** when it cannot be saved, or you decline to save it, the terminal shows where the draft file is.
+- **Tab completion** also matches text inside a name (`-s commit` then Tab). Type the note name before `-s`.
+
 ### What a note looks like
 
 ```markdown
@@ -244,7 +277,7 @@ An entry with a topic (see [Choosing the topic](#choosing-the-topic)) goes to th
 - note names are sanitized, matched case-insensitively against what exists, and filing the same content twice is detected and skipped;
 - tags do not spread onto existing notes unless they are already in use.
 
-If filing looks wrong, `notes` and `editnote` are your tools. Fixing it by hand is a normal part of using it.
+If filing looks wrong, `notes` and `editnote` are your tools. Fixing it by hand is a normal part of using it, and `editnote <note> -s <section>` opens just the part to fix.
 
 ## Models
 

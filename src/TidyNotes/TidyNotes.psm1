@@ -29,6 +29,16 @@ Register-ArgumentCompleter -CommandName 'notes', 'editnote', 'Show-TidyNotesNote
     catch { }
 }
 
+Register-ArgumentCompleter -CommandName 'editnote', 'Edit-TidyNotesNote' -ParameterName 'Section' -ScriptBlock {
+    param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)
+    try {
+        # Unquoted multi-word note names arrive in two parts: editnote wsl 2 -s
+        $note = (@($fakeBoundParameters['Name']) + @($fakeBoundParameters['Rest']) | Where-Object { $_ }) -join ' '
+        if ($note) { Get-TidyNotesSectionCompletion -NoteName $note -Word $wordToComplete }
+    }
+    catch { }
+}
+
 Register-ArgumentCompleter -CommandName 'Set-TidyNotesConfig' -ParameterName 'Name' -ScriptBlock {
     param($commandName, $parameterName, $wordToComplete)
     (Get-TidyNotesDefaults).Keys | Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {

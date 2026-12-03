@@ -2,6 +2,100 @@
 
 $script:LastSemanticResults = @()
 
+function Get-TidyNotesHeading {
+    <#
+    Lists the headings in a note's lines, top to bottom, as Index (0-based line), Level and Text.
+    The frontmatter and anything inside code fences are skipped.
+    #>
+    param([Parameter(Mandatory)][AllowEmptyCollection()][AllowEmptyString()][string[]]$Lines)
+
+    $start = Get-TidyNotesBodyStart -Lines $Lines
+    $inFence = $false
+    for ($i = $start; $i -lt $Lines.Count; $i++) {
+        $line = $Lines[$i]
+        if ($line.Contains('```') -and $line -match '^\s*```') { $inFence = -not $inFence; continue }
+        if (-not $inFence -and $line.StartsWith('#') -and $line -match '^(#{1,6})\s+(.+?)\s*#*\s*$') {
+            [pscustomobject]@{ Index = $i; Level = $Matches[1].Length; Text = $Matches[2] }
+        }
+    }
+}
+
+function Get-TidyNotesBodyStart {
+    # The index of the first line after the frontmatter, or 0 when there is none.
+    param([Parameter(Mandatory)][AllowEmptyCollection()][AllowEmptyString()][string[]]$Lines)
+
+    if ($Lines.Count -gt 0 -and $Lines[0].Trim() -eq '---') {
+        for ($i = 1; $i -lt $Lines.Count; $i++) { if ($Lines[$i].Trim() -eq '---') { return $i + 1 } }
+    }
+    0
+}
+
+function Find-TidyNotesHeading {
+    <#
+    Matches a typed section name against headings of level 2 and deeper (the level 1 title can cover
+    the whole note). Ignores case. Exact matches win; otherwise headings that start with the name.
+    Returns every match, so the caller decides what to do when there are none or several.
+    #>
+    param(
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Headings,
+        [Parameter(Mandatory)][AllowEmptyString()][string]$Name
+    )
+
+    $wanted = $Name.Trim()
+    if (-not $wanted) { return }
+
+    $sections = @($Headings | Where-Object { $_.Level -ge 2 })
+    $exact = @($sections | Where-Object { $_.Text -eq $wanted })
+    if ($exact.Count -gt 0) { return $exact }
+
+    $sections | Where-Object { $_.Text.StartsWith($wanted, [StringComparison]::OrdinalIgnoreCase) }
+}
+
+function Get-TidyNotesSectionCompletion {
+    <#
+    Tab completion results for a section name: the note's headings of level 2 and deeper that start
+    with the typed word, or contain it when none start with it. In the order they appear in the note.
+    #>
+    param(
+        [Parameter(Mandatory)][string]$NoteName,
+        [AllowEmptyString()][AllowNull()][string]$Word
+    )
+
+    $note = Resolve-TidyNotesNote -Name $NoteName
+    if (-not $note) { return }
+
+    $typed = ([string]$Word -replace "^['`"]|['`"]$", '').Trim()
+    $names = @(Get-TidyNotesHeading -Lines ([System.IO.File]::ReadAllLines($note.Path)) |
+        Where-Object { $_.Level -ge 2 } | ForEach-Object { $_.Text } | Select-Object -Unique)
+
+    $hits = @($names | Where-Object { $_.StartsWith($typed, [StringComparison]::OrdinalIgnoreCase) })
+    if ($hits.Count -eq 0 -and $typed) { $hits = @($names | Where-Object { $_.Contains($typed, [StringComparison]::OrdinalIgnoreCase) }) }
+
+    foreach ($name in $hits) {
+        # Anything beyond a plain word is quoted: headings often hold spaces, brackets or symbols.
+        $text = if ($name -match '^\w[\w.-]*$') { $name }
+        else { "'" + [System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($name) + "'" }
+        [System.Management.Automation.CompletionResult]::new($text, $name, 'ParameterValue', $name)
+    }
+}
+
+function Get-TidyNotesSectionEnd {
+    <#
+    The index of the line after a section's last line of content. The section runs to the next heading
+    of the same or a higher level; the blank lines and "---" rules before that heading are not part of it.
+    #>
+    param(
+        [Parameter(Mandatory)][AllowEmptyString()][string[]]$Lines,
+        [Parameter(Mandatory)][object[]]$Headings,
+        [Parameter(Mandatory)][object]$Target
+    )
+
+    $next = $Headings | Where-Object { $_.Index -gt $Target.Index -and $_.Level -le $Target.Level } | Select-Object -First 1
+    $end  = if ($next) { $next.Index } else { $Lines.Count }
+    while ($end -gt $Target.Index + 1 -and $Lines[$end - 1].Trim() -in '', '---') { $end-- }
+    $end
+}
+
 function Get-TidyNotesSection {
     <#
     Returns the section that starts at a heading: everything up to the next heading of the same or a
@@ -18,20 +112,8 @@ function Get-TidyNotesSection {
     )
 
     $lines = [System.IO.File]::ReadAllLines($Path)
-    $start = 0
-    if ($lines.Count -gt 0 -and $lines[0].Trim() -eq '---') {
-        for ($i = 1; $i -lt $lines.Count; $i++) { if ($lines[$i].Trim() -eq '---') { $start = $i + 1; break } }
-    }
-
-    $headings = [System.Collections.Generic.List[object]]::new()
-    $inFence = $false
-    for ($i = $start; $i -lt $lines.Count; $i++) {
-        $line = $lines[$i]
-        if ($line.Contains('```') -and $line -match '^\s*```') { $inFence = -not $inFence; continue }
-        if (-not $inFence -and $line.StartsWith('#') -and $line -match '^(#{1,6})\s+(.+?)\s*#*\s*$') {
-            $headings.Add([pscustomobject]@{ Index = $i; Level = $Matches[1].Length; Text = $Matches[2] })
-        }
-    }
+    $start    = Get-TidyNotesBodyStart -Lines $lines
+    $headings = @(Get-TidyNotesHeading -Lines $lines)
 
     $truncated = $false
     if ($Heading -eq '(top)') {
@@ -44,7 +126,7 @@ function Get-TidyNotesSection {
         if (-not $target) { return $null }
 
         $from  = $target.Index
-        $after = $headings.IndexOf($target) + 1
+        $after = [array]::IndexOf($headings, $target) + 1
         $to    = $lines.Count
         for ($k = $after; $k -lt $headings.Count; $k++) {
             if ($headings[$k].Level -le $target.Level) { $to = $headings[$k].Index; break }
