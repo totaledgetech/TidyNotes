@@ -6,7 +6,11 @@ function Edit-TidyNotesNote {
         Edit-TidyNotesNote Git
     #>
     [CmdletBinding()]
-    param([Parameter(Mandatory, Position = 0)][string]$Name)
+    param(
+        [Parameter(Mandatory, Position = 0)][string]$Name,
+        # Open at this line, in editors that support it (nvim, vim, nano, micro, VS Code, Notepad++).
+        [int]$Line = 0
+    )
 
     $note = Resolve-TidyNotesNote -Name $Name
     if (-not $note) {
@@ -24,5 +28,5 @@ function Edit-TidyNotesNote {
         return
     }
 
-    Start-TidyNotesEditor -Editor $editor -Path $note.Path
+    Start-TidyNotesEditor -Editor $editor -Path $note.Path -Line $Line
 }

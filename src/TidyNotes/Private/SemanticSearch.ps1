@@ -14,6 +14,7 @@ function Search-TidyNotesSemantic {
     $config = Get-TidyNotesConfig
     $null   = Update-TidyNotesIndex -Quiet
     $store  = Read-TidyNotesEmbeddingStore -Model $config.EmbeddingModel
+    $script:LastSemanticResults = @()
     if ($store.files.Count -eq 0) { return }
 
     Initialize-TidyNotesVectorMath
@@ -38,7 +39,8 @@ function Search-TidyNotesSemantic {
         }
     }
 
-    @($results | Sort-Object Score -Descending | Select-Object -First $Top)
+    $script:LastSemanticResults = @($results | Sort-Object Score -Descending | Select-Object -First $Top)
+    $script:LastSemanticResults
 }
 
 function Format-TidyNotesSemanticResult {
@@ -51,12 +53,15 @@ function Format-TidyNotesSemanticResult {
     $reset = $PSStyle.Reset
 
     $first = $true
+    $number = 0
     foreach ($r in $Results) {
+        $number++
         $scoreColor = if ($first) { $green } else { $dim }
         $where = if ($r.Heading -and $r.Heading -ne '(top)') { "$($r.Note) $dim›$reset $($r.Heading)" } else { $r.Note }
         ''
-        "$scoreColor{0:N2}$reset  $cyan$where$reset  $dim(line $($r.LineNumber))$reset" -f $r.Score
+        "[$number]  $scoreColor{0:N2}$reset  $cyan$where$reset  $dim(line $($r.LineNumber))$reset" -f $r.Score
         if ($r.Text) { "      $dim$($r.Text)$reset" }
         $first = $false
     }
+    if ($number -gt 0) { ''; "${dim}Read a section: notes -r 1    Open it in your editor: notes -e 1$reset" }
 }

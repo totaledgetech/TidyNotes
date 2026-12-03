@@ -9,6 +9,8 @@ function notes {
         notes -Tag ai         list notes with a tag
         notes 'a.*b' -Regex   search with a regular expression
         notes -s how do I undo a commit          search by meaning, not by words (-s is short for -Semantic)
+        notes -r 2            read the whole section of result 2 from that search (-r is short for -Read)
+        notes -e 2            open result 2 in your editor, at its line (-e is short for -Edit)
     .EXAMPLE
         notes ollama pull
     #>
@@ -20,16 +22,36 @@ function notes {
         [switch]$Regex,
         # Search by meaning (needs the embedding model: ollama pull nomic-embed-text). -s for short.
         [Alias('s')][switch]$Semantic,
-        [int]$Top = 6
+        [int]$Top = 6,
+        # Show the full section of this result number. Alone, it uses the last search by meaning.
+        [Alias('r')][int]$Read,
+        # Open this result number in your editor, at its line.
+        [Alias('e')][int]$Edit
     )
 
     $term = (@($Name) + @($Rest) | Where-Object { $_ }) -join ' '
+
+    $pick = $PSBoundParameters.ContainsKey('Read') -or $PSBoundParameters.ContainsKey('Edit')
+    if ($pick -and -not $Semantic) {
+        if ($term) { Write-Host '-r and -e pick a result of a search by meaning: notes -s <question>, then notes -r 1' -ForegroundColor DarkGray; return }
+    }
 
     if ($Semantic) {
         if (-not $term) { Write-Host 'Say what you are looking for, for example: notes -Semantic how do I undo a commit' -ForegroundColor DarkGray; return }
         $hits = @(Search-TidyNotesNote -Text $term -Semantic -Top $Top)
         if ($hits.Count -eq 0) { Write-Host 'There are no notes to search yet.' -ForegroundColor DarkGray; return }
-        Format-TidyNotesSemanticResult -Results $hits | Write-Host
+        if (-not $pick) { Format-TidyNotesSemanticResult -Results $hits | Write-Host; return }
+    }
+
+    if ($pick) {
+        try {
+            if ($PSBoundParameters.ContainsKey('Read')) { Show-TidyNotesSection -Number $Read -ErrorAction Stop }
+            if ($PSBoundParameters.ContainsKey('Edit')) {
+                $result = Get-TidyNotesLastResult -Number $Edit
+                Edit-TidyNotesNote -Name $result.Note -Line $result.LineNumber
+            }
+        }
+        catch { Write-Host $_.Exception.Message -ForegroundColor Yellow }
         return
     }
 
