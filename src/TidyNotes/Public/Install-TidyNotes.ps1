@@ -237,7 +237,12 @@ function Install-TidyNotes {
 
     $bad = @($results | Where-Object Status -in 'Failed', 'Warning')
     if ($bad.Count -eq 0 -and -not $WhatIfPreference) {
-        Write-Host "`nDone. Copy some text and press Win+; to capture it, then Win+Z to file it. Try: notes   (or search by meaning: notes -s <question>)" -ForegroundColor Green
+        Write-Host "`nDone. Copy some text and press Win+; to capture it, then Win+Z to file it." -ForegroundColor Green
+        Write-Host 'Then try these in PowerShell 7:' -ForegroundColor Green
+        Write-Host '  notes                  list your notes'
+        Write-Host '  notes <name>           show a note'
+        Write-Host '  notes <word>           search all notes for a word or phrase'
+        Write-Host '  notes -s <question>    search by meaning, in your own words'
     }
     elseif ($bad.Count -gt 0) {
         Write-Host "`nFinished with $($bad.Count) item(s) that need attention (see above). Fix them and run the installer again." -ForegroundColor Yellow
