@@ -31,10 +31,26 @@ function Resolve-TidyNotesEditor {
     $null
 }
 
+function Get-TidyNotesEditorArgument {
+    # How to ask each editor to open a file at a line. Unknown editors just get the file.
+    param([Parameter(Mandatory)][string]$Editor, [Parameter(Mandatory)][string]$Path, [int]$Line = 0)
+    if ($Line -le 0) { return $Path }
+    switch -Regex ([System.IO.Path]::GetFileNameWithoutExtension($Editor)) {
+        '^(nvim|vim|vi|gvim|nano|micro)$' { return "+$Line", $Path }
+        '^(code|code-insiders|cursor)$'   { return '-g', "${Path}:$Line" }
+        '^notepad\+\+$'                   { return "-n$Line", $Path }
+        default                            { return $Path }
+    }
+}
+
 function Start-TidyNotesEditor {
     # Separate so tests can replace it without launching a real editor.
-    param([Parameter(Mandatory)][string]$Editor, [Parameter(Mandatory)][string]$Path)
-    & $Editor $Path
+    param([Parameter(Mandatory)][string]$Editor, [Parameter(Mandatory)][string]$Path, [int]$Line = 0)
+    $arguments = @(Get-TidyNotesEditorArgument -Editor $Editor -Path $Path -Line $Line)
+    if ($Line -gt 0 -and $arguments.Count -eq 1 -and $arguments[0] -eq $Path) {
+        Write-Host "This editor cannot be opened at a line. Go to line $Line." -ForegroundColor DarkGray
+    }
+    & $Editor @arguments
 }
 
 function Format-TidyNotesSearchResult {

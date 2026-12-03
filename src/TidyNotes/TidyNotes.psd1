@@ -16,6 +16,7 @@
         'Get-TidyNotesNote'
         'Search-TidyNotesNote'
         'Show-TidyNotesNote'
+        'Show-TidyNotesSection'
         'Edit-TidyNotesNote'
         'Test-TidyNotesModel'
         'Update-TidyNotesIndex'

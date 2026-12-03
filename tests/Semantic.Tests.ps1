@@ -315,3 +315,112 @@ Describe 'Search by meaning with the real embedding model (runs only when nomic-
         $correct | Should -BeGreaterOrEqual 4
     }
 }
+
+Describe 'Reading the section behind a search result' {
+
+    BeforeAll {
+        function Get-Section { param($Heading, $Line) InModuleScope TidyNotes -Parameters @{ p = $script:file; h = $Heading; l = $Line } { Get-TidyNotesSection -Path $p -LineNumber $l -Heading $h } }
+    }
+
+    BeforeEach {
+        $script:tmp = Join-Path ([IO.Path]::GetTempPath()) "tn-section-$([guid]::NewGuid())"
+        New-Item -ItemType Directory "$script:tmp\Notes" | Out-Null
+        $env:TIDYNOTES_CONFIG = Join-Path $script:tmp 'config.json'
+        $env:TIDYNOTES_DIR    = Join-Path $script:tmp 'Notes'
+        $script:file = "$script:tmp\Notes\Blender.md"
+        @('---', 'tags: [blender]', '---', '# Blender', '', 'Intro text.', '', '## Keyboard', '', 'Emulate Numpad: use number keys.', '',
+          '### Advanced', '', '```bash', '# not a heading', '## also not', '```', '', '---', '', '## Animation', '', 'Keyframes.') |
+            Set-Content $script:file
+    }
+    AfterEach {
+        Remove-Item $script:tmp -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item Env:\TIDYNOTES_CONFIG, Env:\TIDYNOTES_DIR -ErrorAction SilentlyContinue
+    }
+
+    It 'runs to the next heading of the same or higher level, including subsections and fenced code' {
+        $s = Get-Section 'Keyboard' 8
+        $s.StartLine | Should -Be 8
+        $s.Text | Should -Match 'Emulate Numpad'
+        $s.Text | Should -Match '### Advanced'
+        $s.Text | Should -Match '## also not'
+        $s.Text | Should -Not -Match 'Animation|Keyframes'
+        $s.Text | Should -Not -Match '---\z'
+    }
+
+    It 'reads a subsection only to the next heading above it' {
+        (Get-Section 'Advanced' 12).Text | Should -Not -Match 'Emulate|Keyframes'
+    }
+
+    It 'finds the heading again when lines have moved, and returns nothing when it is gone' {
+        (Get-Section 'Animation' 3).StartLine | Should -Be 21
+        Get-Section 'Removed' 8 | Should -BeNullOrEmpty
+    }
+
+    It 'returns a small title section whole, but only the introduction of a very large one' {
+        (Get-Section 'Blender' 4).Text | Should -Match 'Keyframes'
+        Add-Content $script:file (1..300 | ForEach-Object { "filler $_" })
+        $s = Get-Section 'Blender' 4
+        $s.Truncated | Should -BeTrue
+        $s.Text | Should -Match 'Intro text'
+        $s.Text | Should -Not -Match 'Emulate'
+    }
+
+    It 'reads the text before the first heading' {
+        Set-Content $script:file "loose text`n`n## Later`n`nmore"
+        (Get-Section '(top)' 1).Text | Should -Be 'loose text'
+    }
+
+    Context 'from the notes command' {
+        BeforeEach {
+            Mock Invoke-OllamaRequest -ModuleName TidyNotes -ParameterFilter { $Path -eq '/api/embed' } {
+                $vectors = [System.Collections.Generic.List[object]]::new()
+                foreach ($text in $Body.input) {
+                    $v = New-Object double[] 64
+                    foreach ($m in [regex]::Matches($text.ToLowerInvariant(), '[a-z0-9]{3,}')) { $h = 0; foreach ($c in $m.Value.ToCharArray()) { $h = ($h * 31 + [int]$c) % 64 }; $v[$h] += 1 }
+                    $vectors.Add($v)
+                }
+                @{ embeddings = $vectors.ToArray() }
+            }
+        }
+
+        It 'numbers the results and reads one by its number' {
+            $list = (notes -s emulate numpad use number keys 6>&1 | Out-String)
+            $list | Should -Match '\[1\]'
+            $list | Should -Match 'notes -r 1'
+            $out = notes -r 1 6>&1 | Out-String
+            $out | Should -Match 'Emulate Numpad'
+            $out | Should -Match 'Blender\s+\(lines \d+-\d+\)'
+        }
+
+        It 'can search and read in one command' {
+            (notes -s emulate numpad use number keys -r 1 6>&1 | Out-String) | Should -Match 'Emulate Numpad'
+        }
+
+        It 'explains a number that does not exist' {
+            $null = notes -s numpad 6>&1
+            (notes -r 99 6>&1 | Out-String) | Should -Match 'There is no result 99'
+        }
+
+        It 'accepts a piped search result' {
+            $s = Search-TidyNotesNote -s 'emulate numpad use number keys' | Select-Object -First 1 | Show-TidyNotesSection -PassThru
+            $s.Text | Should -Match 'Emulate Numpad'
+        }
+
+        It 'opens the editor at the line of the result' {
+            Mock Start-TidyNotesEditor -ModuleName TidyNotes {}
+            $null = notes -s emulate numpad use number keys 6>&1
+            $line = (Search-TidyNotesNote -s 'emulate numpad use number keys')[0].LineNumber
+            notes -e 1
+            Should -Invoke Start-TidyNotesEditor -ModuleName TidyNotes -Times 1 -Exactly -ParameterFilter { $Line -eq $line }
+        }
+    }
+
+    It 'asks each editor for the line in its own way' {
+        InModuleScope TidyNotes {
+            Get-TidyNotesEditorArgument -Editor 'C:\x\nvim.exe' -Path 'a.md' -Line 5 | Should -Be @('+5', 'a.md')
+            Get-TidyNotesEditorArgument -Editor 'code.cmd' -Path 'a.md' -Line 5      | Should -Be @('-g', 'a.md:5')
+            Get-TidyNotesEditorArgument -Editor 'notepad.exe' -Path 'a.md' -Line 5   | Should -Be 'a.md'
+            Get-TidyNotesEditorArgument -Editor 'nvim' -Path 'a.md'                  | Should -Be 'a.md'
+        }
+    }
+}

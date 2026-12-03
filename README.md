@@ -96,6 +96,8 @@ notes ollama pull        # search every note for a phrase, with highlighting
 notes -Tag ai            # notes with a tag
 notes 'a.*b' -Regex      # regular-expression search
 editnote git             # open a note in your editor
+notes -s undo a commit   # search by meaning (see below)
+notes -r 1               # read the full section of search result 1
 ```
 
 Tab completion works for note names. Searches are literal and case-insensitive, so apostrophes and symbols are safe.
@@ -117,6 +119,39 @@ Each result shows a score (higher is closer in meaning), the note and section it
 - The index keeps itself current: before a search it re-embeds only the notes that changed (a quick check), and once you have used semantic search, every tidy refreshes it at the end, so the next search has nothing to wait for. Notes you copy into the folder by hand are picked up by the next search. There is nothing to rebuild; `Update-TidyNotesIndex -Force` does it anyway if you ever want to.
 - Scores depend on the embedding model, so compare them within one search rather than against a fixed number.
 - The model is the `EmbeddingModel` setting. `embeddinggemma` (622 MB) is a larger alternative; after changing it, the index is rebuilt automatically.
+
+### Reading a whole section
+
+A search result shows only the first line or so of what it found. The results are numbered, so you can read the whole thing without opening the file and hunting for the line:
+
+```text
+> notes -s how to set keyboard to not use num keys in blender
+
+[1]  0.79  Blender › Keyboard  (line 25094)
+      Emulate Numpad : The Numpad keys are used quite often in Blender and are not assigned ...
+[2]  0.62  Code Harness › 6.6 Add-on updated and smooth-shading rule added  (line 223)
+      ...
+
+Read a section: notes -r 1    Open it in your editor: notes -e 1
+```
+
+| Command | What it does |
+|---|---|
+| `notes -r 1` | Shows the whole section of result 1, rendered with glow (`-r` is short for `-Read`) |
+| `notes -e 1` | Opens that note in your editor at the section (`-e` is short for `-Edit`) |
+| `notes -s <question> -r 1` | Searches and reads the top result in one step |
+
+- **What counts as a section:** everything from the result's heading to the next heading of the same or a higher level, so its subsections come with it.
+- **Very large notes:** if a result is the title of a note whose title section runs past 200 lines, only the introduction is shown. Use `-e` to see the rest.
+- **Long sections** scroll past; scroll back in your terminal, or use `-e`.
+- **Which search the numbers refer to:** the last search by meaning in the same terminal. Word search (`notes git`) results are not numbered. If the note has changed since the search, the heading is found again; if it is gone, you are asked to search again.
+- **Opening at the line** works with Neovim, Vim, nano, micro, VS Code, Cursor and Notepad++ (set yours with `Set-TidyNotesConfig -Name Editor -Value <program>`). Other editors, such as Notepad, open the file and tell you the line number.
+
+For scripts, `Show-TidyNotesSection` does the same, and accepts a piped result:
+
+```powershell
+Search-TidyNotesNote -s 'undo a commit' | Select-Object -First 1 | Show-TidyNotesSection
+```
 
 ### What a note looks like
 
