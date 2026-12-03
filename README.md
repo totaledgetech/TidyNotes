@@ -11,6 +11,8 @@ A small personal knowledge engine for Windows. Copy text from anywhere (a long R
 - **Never loses text.** If the model or Ollama fails, your original text is kept and retried later.
 - **PowerShell 7, plus AutoHotkey for the hotkeys.** No WSL, no Python, nothing for you to build.
 
+> **The `notes` and `editnote` commands work in PowerShell 7 only.** Windows also ships the older **Windows PowerShell 5.1**, and that is often what opens when you click a "PowerShell" icon. See [Open the right PowerShell](#open-the-right-powershell).
+
 ## Install
 
 You need Windows 10/11, [winget](https://learn.microsoft.com/windows/package-manager/winget/) (included with current Windows) and Git to download the code (`winget install Git.Git`). While the repository is private, sign in to GitHub first with an account that has access (`gh auth login`). The installer runs from the built-in Windows PowerShell and installs PowerShell 7 itself if it is missing.
@@ -33,6 +35,36 @@ The installer asks where your notes should live, then:
 
 It is safe to run again, and nothing is changed that is already right.
 
+### Open the right PowerShell
+
+When the installer finishes, **open a new PowerShell 7 window** to use `notes` and `editnote`:
+
+| | Use this | Not this |
+|---|---|---|
+| Start menu name | **PowerShell 7** | **Windows PowerShell** |
+| Command | `pwsh` | `powershell` |
+| `$PSVersionTable.PSVersion` shows | 7.x | 5.1 |
+
+If you are already in a Windows PowerShell window, type `pwsh` and press Enter. If you use Windows Terminal, you can make PowerShell 7 the default under **Settings > Startup > Default profile** (choose **PowerShell**, not **Windows PowerShell**). The installer itself can be started from either, and the **Win + ;** and **Win + Z** hotkeys work no matter which one you have open.
+
+### Where everything lives
+
+| What | Where |
+|---|---|
+| The TidyNotes program (scripts, module, hotkeys) | The folder you cloned or unzipped it to. It **runs from there**; nothing is copied elsewhere. |
+| Your notes and `inbox.md` | The notes folder you chose (default `Documents\Notes`). It is created if it does not exist; the drive must exist. |
+| Your settings and the search index | `%APPDATA%\TidyNotes` |
+| What makes `notes` available | A marked block in your PowerShell 7 profile |
+| What starts the hotkeys at logon | A shortcut in your Startup folder |
+
+So pick a permanent place for the program folder before installing (not `Downloads` or a temporary folder).
+
+**Downloaded as a ZIP instead of cloning?** Windows marks downloaded files as coming from the internet, which can stop PowerShell 7 from loading them. After unzipping, clear the mark before installing (run this inside the unzipped folder):
+
+```powershell
+Get-ChildItem -Recurse | Unblock-File
+```
+
 ```powershell
 .\install.ps1 -WhatIf                  # preview, change nothing
 .\install.ps1 -Yes                     # accept all defaults, no questions
@@ -41,7 +73,7 @@ It is safe to run again, and nothing is changed that is already right.
 .\install.ps1 -Uninstall               # remove the profile block and logon shortcut
 ```
 
-Choose models with `-CaptureModel`, `-TidyModel` and `-EmbeddingModel`. Other switches: `-SkipDependencies`, `-SkipModels`, `-SkipHotkeys`, `-SkipProfile`. Keep the repository where it is after installing, because the profile and hotkeys point at it. If you move it, run the installer again.
+Choose models with `-CaptureModel`, `-TidyModel` and `-EmbeddingModel`. Other switches: `-SkipDependencies`, `-SkipModels`, `-SkipHotkeys`, `-SkipProfile`. Keep the program folder where it is after installing, because the profile and hotkeys point at it. If you move it, run the installer again.
 
 Uninstalling leaves your notes, settings, Ollama and its models alone.
 
@@ -105,6 +137,8 @@ Each stage has its own model setting (`CaptureModel` and `TidyModel`), and `Test
 > **Memory note.** Using two different models works smoothly when **both fit in your GPU memory at the same time**. Ollama keeps them loaded together, so capturing stays fast even while a tidy is running (on a 32 GB GPU, capture with a 3 GB model took under a second while a 17 GB model was tidying). If the two models together are bigger than your GPU memory, Ollama has to unload one to load the other: nothing is lost, but a capture can stall for several seconds while a tidy is running. On a small GPU or a laptop, either choose two small models whose combined size fits, or use the **same model for both**, which keeps just one loaded. `ollama ps` shows what is loaded and how much memory it uses.
 
 ### Finding your notes
+
+In **PowerShell 7** (see [Open the right PowerShell](#open-the-right-powershell)):
 
 ```powershell
 notes                    # list notes, newest first, with tags
@@ -290,6 +324,7 @@ Keep a notes repository **private**: notes can contain things you would not want
 | Toast says "The model gave no usable answer" | A thinking model ran out of room reasoning. Thinking is off by default; if you turned it on, set it back with `Set-TidyNotesConfig -Name TidyThinking -Value off` (or `CaptureThinking`). |
 | The topic window opens behind other windows, or you cannot type in it straight away | Reload the hotkey script (right-click the AutoHotkey tray icon, **Reload Script**), which is needed once after updating TidyNotes. Clicking **TidyNotes - Topic** on the taskbar also brings it forward. |
 | Toast says "Captured, without a topic" | Your text is safely in the inbox (or was already filed); only the topic was not recorded. The toast gives the reason. |
+| `notes` is "not recognized as the name of a cmdlet" | You are probably in Windows PowerShell 5.1. Type `pwsh`, or open **PowerShell 7** from the Start menu. Already in PowerShell 7? Open a new window, and if it persists run `.\install.ps1` again. |
 | Nothing happens on the hotkey | Check that the AutoHotkey icon is in the tray. Run `.\install.ps1` to start it and recreate the logon shortcut. |
 | No toasts | `Install-Module BurntToast -Scope CurrentUser`, or run the installer. |
 | A note went to the wrong place | Move the section by hand with `editnote`. Tidy only appends, so nothing else is affected. |
