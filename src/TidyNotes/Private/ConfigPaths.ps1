@@ -30,7 +30,7 @@ function Get-TidyNotesDefaults {
         EmbeddingModel  = 'nomic-embed-text'
         # on = after Win+; a small window suggests a topic you can accept or change. off = never ask.
         AskTopic        = 'on'
-        # Program used by editnote. Falls back to $env:EDITOR, then notepad, if it is not installed.
+        # Program used by editnote. Falls back to $env:EDITOR, then notepad, then edit, if it is not installed.
         Editor       = 'nvim'
     }
 }

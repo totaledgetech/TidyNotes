@@ -33,6 +33,8 @@ The installer asks where your notes should live, then:
 4. adds one block to your PowerShell profile (`notes`, `editnote`, tab completion)
 5. starts the hotkeys now and at every logon
 
+On a new computer the install can take several minutes, mostly downloading (Ollama and the models are several GB). Each slow step says **please wait**; the screen may sit still while it works.
+
 It is safe to run again, and nothing is changed that is already right.
 
 ### Open the right PowerShell
@@ -59,7 +61,7 @@ If you are already in a Windows PowerShell window, type `pwsh` and press Enter. 
 
 So pick a permanent place for the program folder before installing (not `Downloads` or a temporary folder).
 
-**Downloaded as a ZIP instead of cloning?** Windows marks downloaded files as coming from the internet, which can stop PowerShell 7 from loading them. After unzipping, clear the mark before installing (run this inside the unzipped folder):
+**Downloaded as a ZIP instead of cloning?** Windows marks downloaded files as coming from the internet, and PowerShell 7 will not load them. The installer notices and asks to unblock TidyNotes' own files (`-Yes` agrees for you). To do it by hand, run this inside the unzipped folder, then open a new PowerShell 7 window:
 
 ```powershell
 Get-ChildItem -Recurse | Unblock-File
@@ -196,7 +198,7 @@ Read a section: notes -r 1    Open it in your editor: notes -e 1
 - **Very large notes:** if a result is the title of a note whose title section runs past 200 lines, only the introduction is shown. Use `-e` to see the rest.
 - **Long sections** scroll past; scroll back in your terminal, or use `-e`.
 - **Which search the numbers refer to:** the last search by meaning in the same terminal. Word search (`notes git`) results are not numbered. If the note has changed since the search, the heading is found again; if it is gone, you are asked to search again.
-- **Opening at the line** works with Neovim, Vim, nano, micro, VS Code, Cursor and Notepad++ (set yours with `Set-TidyNotesConfig -Name Editor -Value <program>`). Other editors, such as Notepad, open the file and tell you the line number.
+- **Opening at the line** works with Neovim, Vim, nano, micro, Microsoft Edit (`edit`), VS Code, Cursor and Notepad++ (set yours with `Set-TidyNotesConfig -Name Editor -Value <program>`). Other editors, such as Notepad, open the file and tell you the line number.
 
 For scripts, `Show-TidyNotesSection` does the same, and accepts a piped result:
 
@@ -296,7 +298,7 @@ Stored in `%APPDATA%\TidyNotes\config.json`; change them with `Set-TidyNotesConf
 | `TidyThinking` | `off` | The same for tidy. Thinking can help a little on large models, so measure with `Test-TidyNotesModel -Thinking Auto, Off` before turning it on. |
 | `EmbeddingModel` | `nomic-embed-text` | Model for search by meaning (`notes -s`, short for `-Semantic`) |
 | `AskTopic` | `on` | `on` shows the topic window after **Win + ;**, `off` never asks |
-| `Editor` | `nvim` | Used by `editnote` (falls back to `$env:EDITOR`, then notepad) |
+| `Editor` | `nvim` | Used by `editnote` (falls back to `$env:EDITOR`, then notepad, then Microsoft's terminal editor `edit`) |
 
 ## Your notes and git
 
@@ -325,6 +327,8 @@ Keep a notes repository **private**: notes can contain things you would not want
 | The topic window opens behind other windows, or you cannot type in it straight away | Reload the hotkey script (right-click the AutoHotkey tray icon, **Reload Script**), which is needed once after updating TidyNotes. Clicking **TidyNotes - Topic** on the taskbar also brings it forward. |
 | Toast says "Captured, without a topic" | Your text is safely in the inbox (or was already filed); only the topic was not recorded. The toast gives the reason. |
 | `notes` is "not recognized as the name of a cmdlet" | You are probably in Windows PowerShell 5.1. Type `pwsh`, or open **PowerShell 7** from the Start menu. Already in PowerShell 7? Open a new window, and if it persists run `.\install.ps1` again. |
+| PowerShell 7 shows "TidyNotes.psm1 is not digitally signed" | The files are still marked as downloaded (ZIP download). Run `.\install.ps1` again and agree to unblock, or `Get-ChildItem <program folder> -Recurse \| Unblock-File`, then open a new window. |
+| `editnote` says "No editor found" | Install one (`winget install Microsoft.Edit`, or `Neovim.Neovim`), or point TidyNotes at one you have: `Set-TidyNotesConfig -Name Editor -Value <program>`. |
 | Nothing happens on the hotkey | Check that the AutoHotkey icon is in the tray. Run `.\install.ps1` to start it and recreate the logon shortcut. |
 | No toasts | `Install-Module BurntToast -Scope CurrentUser`, or run the installer. |
 | A note went to the wrong place | Move the section by hand with `editnote`. Tidy only appends, so nothing else is affected. |

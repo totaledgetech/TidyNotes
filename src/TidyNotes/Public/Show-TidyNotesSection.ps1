@@ -41,7 +41,7 @@ function Show-TidyNotesSection {
         if ($PassThru) { return $section }
 
         Write-Host "$name  (lines $($section.StartLine)-$($section.EndLine))" -ForegroundColor DarkGray
-        $glow = Get-Command glow -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        $glow = Find-TidyNotesProgram -Name glow
         if ($glow) {
             $temp = Join-Path ([System.IO.Path]::GetTempPath()) "tidynotes-section-$([guid]::NewGuid().ToString('N')).md"
             try {
